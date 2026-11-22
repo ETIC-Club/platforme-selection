@@ -3,13 +3,20 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { SearchIcon, BellIcon, FilterSlidersIcon, ArrowLeftIcon } from "./Icons";
+import {
+  SearchIcon,
+  ArrowLeftIcon,
+} from "./Icons";
 import { ASSETS } from "@/lib/theme";
 import styles from "./dashboard.module.css";
+import { useAuth } from "@/context/AuthContext";
+import { useRouter } from "next/navigation";
 
-export type RolePreview = "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE" | "STANDARD_USER";
+export type RolePreview =
+  "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE" | "STANDARD_USER";
 
 interface TopBarProps {
+  hideSearch?: boolean;
   currentRole: RolePreview;
   onRoleChange?: (role: RolePreview) => void;
   searchQuery: string;
@@ -21,12 +28,38 @@ interface TopBarProps {
 
 export function TopBar({
   currentRole,
+  hideSearch = false,
   searchQuery,
   onSearchChange,
   userName = "ETIC BENETIC",
   userEmail = "etic@esi.dz",
   eventContext,
 }: TopBarProps) {
+  const { canSwitchRole, refreshUser } = useAuth();
+  const router = useRouter();
+  const [switching, setSwitching] = React.useState(false);
+  const [roleError, setRoleError] = React.useState("");
+  const switchRole = async (role: string) => {
+    setSwitching(true);
+    setRoleError("");
+    try {
+      const response = await fetch("/api/auth/dev-role", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Changement de rôle impossible.");
+      }
+      await refreshUser();
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      setRoleError(error instanceof Error ? error.message : "Changement de rôle impossible.");
+    } finally {
+      setSwitching(false);
+    }
+  };
   const getInitials = (name: string) => {
     return name
       .split(" ")
@@ -36,78 +69,54 @@ export function TopBar({
       .toUpperCase();
   };
 
-  const getRoleDisplayName = (role: RolePreview) => {
-    switch (role) {
-      case "SUPER_ADMIN":
-        return "Admin";
-      case "SELECTOR_RH":
-        return "Sélecteur RH";
-      case "SELECTOR_TECHNIQUE":
-        return "Sélecteur Dev";
-      case "STANDARD_USER":
-        return "Membre";
-    }
-  };
-
   return (
     <header className={styles.topbar}>
       {/* Desktop TopBar */}
       <div className={styles.desktopTopBar}>
-        <div className={styles.searchContainer}>
+        {!hideSearch && <div className={styles.searchContainer}>
           <SearchIcon className={styles.searchIcon} />
           <input
             type="text"
-            placeholder="Search"
+            placeholder="Rechercher…"
+            aria-label="Rechercher dans la page"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className={styles.searchInput}
           />
-        </div>
+        </div>}
 
         <div className={styles.topbarActions}>
           <div className={styles.roleSelector}>
-            <label htmlFor="role-select" style={{ fontSize: "11px", color: "#6B7280" }}>
+            <label
+              htmlFor="role-select"
+              style={{ fontSize: "11px", color: "#6B7280" }}
+            >
               Rôle:
             </label>
             <select
               id="role-select"
               value={currentRole}
-              onChange={(e) => {
-                const newRole = e.target.value as "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE";
-                if (typeof window !== "undefined") {
-                  try {
-                    localStorage.setItem("etic_platform_role", newRole);
-                    window.location.reload();
-                  } catch {}
-                }
-              }}
+              disabled={!canSwitchRole || switching}
+              onChange={(e) => void switchRole(e.target.value)}
               className={styles.roleSelectDropdown}
             >
               <option value="SUPER_ADMIN">Admin</option>
               <option value="SELECTOR_TECHNIQUE">Sélecteur Dev</option>
               <option value="SELECTOR_RH">Sélecteur RH</option>
             </select>
+            {roleError && <span role="alert">{roleError}</span>}
           </div>
 
-          <button
-            type="button"
-            aria-label="Notifications"
-            className={styles.iconButton}
+          <div
+            className={styles.profileSection}
+            aria-label={`Compte connecté : ${userName}`}
           >
-            <BellIcon />
-          </button>
-
-          <Link href="/login" className={styles.profileSection} title="Cliquer pour changer de rôle">
-            <div className={styles.avatar}>
-              {getInitials(userName)}
-            </div>
+            <div className={styles.avatar}>{getInitials(userName)}</div>
             <div className={styles.profileMeta}>
               <span className={styles.profileName}>{userName}</span>
-              <span className={styles.profileRoleBadge}>
-                {userEmail}
-              </span>
+              <span className={styles.profileRoleBadge}>{userEmail}</span>
             </div>
-          </Link>
+          </div>
         </div>
       </div>
 
@@ -129,16 +138,7 @@ export function TopBar({
           </div>
 
           <div className={styles.mobileActions}>
-            <button
-              type="button"
-              aria-label="Notifications"
-              className={styles.mobileIconButton}
-            >
-              <BellIcon width={18} height={18} />
-            </button>
-            <div className={styles.mobileAvatar}>
-              {getInitials(userName)}
-            </div>
+            <div className={styles.mobileAvatar}>{getInitials(userName)}</div>
           </div>
         </div>
 
@@ -151,19 +151,18 @@ export function TopBar({
           </div>
         )}
 
-        <div className={styles.mobileSearchContainer}>
+        {!hideSearch && <div className={styles.mobileSearchContainer}>
           <SearchIcon className={styles.searchIcon} width={16} height={16} />
           <input
             type="text"
-            placeholder="Search events"
+            placeholder="Rechercher…"
+            aria-label="Rechercher dans la page"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className={styles.mobileSearchInput}
           />
-          <FilterSlidersIcon className={styles.mobileFilterIcon} width={16} height={16} />
-        </div>
+        </div>}
       </div>
     </header>
   );
 }
-

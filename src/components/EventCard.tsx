@@ -54,7 +54,7 @@ export function EventCard({ event }: EventCardProps) {
             {event.category.toUpperCase()} - {event.dateSubtitle}
           </p>
           <span className={styles.eventQuota}>
-            {event.requiredParticipants} required
+            {event.requiredParticipants} places
           </span>
         </div>
       </div>
@@ -62,9 +62,9 @@ export function EventCard({ event }: EventCardProps) {
       <div className={styles.cardProgress}>
         <div className={styles.progressCounts}>
           <span className={styles.selectedCount}>
-            {event.selectedParticipants} Selected
+            {event.selectedParticipants} sélectionnés
           </span>
-          <span className={styles.remainingCount}>{remaining} Remaining</span>
+          <span className={styles.remainingCount}>{remaining} restantes</span>
         </div>
 
         <div className={styles.progressBarTrack}>
@@ -86,7 +86,7 @@ export function EventCard({ event }: EventCardProps) {
         <Link
           href={`/events/${event.id}`}
           className={styles.arrowButton}
-          aria-label={`View details for ${event.name}`}
+          aria-label={`Voir les détails de ${event.name}`}
         >
           <ArrowRightIcon />
         </Link>

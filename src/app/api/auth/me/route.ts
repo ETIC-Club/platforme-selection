@@ -1,37 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySession, SESSION_COOKIE } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { apiError, getActor, HttpError, isDevAuthEnabled } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!token) {
-    return NextResponse.json({ user: null }, { status: 401 });
-  }
-
-  const session = await verifySession(token);
-  if (!session || !session.userId) {
-    return NextResponse.json({ user: null }, { status: 401 });
-  }
-
-  if (!prisma) {
-    return NextResponse.json({ error: "Database unavailable" }, { status: 500 });
-  }
-
-  const dbUser = await prisma.user.findUnique({
-    where: { id: session.userId },
-    include: {
-      eventSelectors: true,
-    },
-  });
-
-  if (!dbUser) {
-    return NextResponse.json({ user: null }, { status: 401 });
+  let dbUser;
+  try {
+    dbUser = await getActor(request);
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 401)
+      return NextResponse.json({ user: null }, { status: 401 });
+    return apiError(error);
   }
 
   const isSuperAdmin = dbUser.isSuperAdmin;
-  const selectorType = dbUser.selectorType ?? dbUser.eventSelectors[0]?.selectorType;
+  const selectorType =
+    dbUser.selectorType ?? dbUser.eventSelectors.find((s) => s.isActive)?.selectorType;
 
-  let role: "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE" = "SELECTOR_TECHNIQUE";
+  let role: "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE" =
+    "SELECTOR_TECHNIQUE";
   let roleTitle = "Sélecteur Dev";
   let roleSubtitle = "Évaluation technique & compétences";
   let badgeLabel = "Sélecteur Dev";
@@ -49,6 +34,7 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({
+    canSwitchRole: isDevAuthEnabled(),
     user: {
       id: String(dbUser.id),
       name: dbUser.fullName || dbUser.email,

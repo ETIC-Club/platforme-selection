@@ -1,0 +1,587 @@
+[
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "ÉVÉNEMENTS"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Utilisateurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/users",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "TRAINING CAMP XIII"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Sélecteurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/selectors",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Candidatures (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "À traiter (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/to-review",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Décisions finales (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/decisions",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Ines Moktefi"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/1",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/history",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique des actions"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/logs",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Mehdi Benali"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/selectors/2",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "BIENVENUE SURETIC PLATFORMSELECTION"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/login",
+    "viewport": {
+      "h": 900,
+      "w": 1440
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "ÉVÉNEMENTS"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Utilisateurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/users",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "TRAINING CAMP XIII"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Sélecteurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/selectors",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Candidatures (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "À traiter (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/to-review",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Décisions finales (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/decisions",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Ines Moktefi"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/1",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/history",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique des actions"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/logs",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Mehdi Benali"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/selectors/2",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "BIENVENUE SURETIC PLATFORMSELECTION"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/login",
+    "viewport": {
+      "h": 768,
+      "w": 1024
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "ÉVÉNEMENTS"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Utilisateurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/users",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "TRAINING CAMP XIII"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Sélecteurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/selectors",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Candidatures (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "À traiter (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/to-review",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Décisions finales (Événement #1)"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/decisions",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Ines Moktefi"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/events/1/candidatures/1",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/history",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique des actions"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/logs",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Mehdi Benali"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/selectors/2",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "BIENVENUE SURETIC PLATFORMSELECTION"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/login",
+    "viewport": {
+      "h": 667,
+      "w": 375
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Utilisateurs"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/users",
+    "viewport": {
+      "h": 568,
+      "w": 320
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "Historique"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/history",
+    "viewport": {
+      "h": 568,
+      "w": 320
+    }
+  },
+  {
+    "brokenImages": [],
+    "clippedHeaders": [],
+    "errors": [],
+    "headings": [
+      "BIENVENUE SURETIC PLATFORMSELECTION"
+    ],
+    "pageOverflow": false,
+    "tinyButtons": [],
+    "url": "/login",
+    "viewport": {
+      "h": 568,
+      "w": 320
+    }
+  }
+]

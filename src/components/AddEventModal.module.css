@@ -151,7 +151,7 @@
 .inputWithIcon span {
   margin-right: 9px;
 
-  color: #8e8e96;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -272,18 +272,16 @@
 }
 
 .submitButton {
+  composes: primary from "./primaryAction.module.css";
   width: 100%;
   height: 46px;
 
   margin-top: 6px;
 
   border: 0;
-  border-radius: 7px;
 
-  background: #0bb29e;
   color: #ffffff;
 
-  font-family: inherit;
   font-size: 13px;
   font-weight: 700;
 
@@ -292,11 +290,11 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 0.15s ease;
+
 }
 
 .submitButton:hover:not(:disabled) {
-  background: #09a28f;
+  background: var(--action-gradient);
 }
 
 .submitButton:disabled {

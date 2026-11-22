@@ -1,5 +1,7 @@
 "use client";
 
+import { Dialog } from "@/components/Dialog";
+
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import Papa from "papaparse";
 import type { CsvImportResult, CsvImportRowError } from "@/lib/types";
@@ -30,7 +32,6 @@ interface PreviewData {
 
 export function CsvImportModal({
   eventId,
-  userRole,
   onClose,
   onImportComplete,
 }: CsvImportModalProps) {
@@ -79,9 +80,7 @@ export function CsvImportModal({
 
       if (parsed.meta.fields && parsed.data.length > 0) {
         const headers = parsed.meta.fields;
-        const rows = parsed.data.map((row) =>
-          headers.map((h) => row[h] ?? ""),
-        );
+        const rows = parsed.data.map((row) => headers.map((h) => row[h] ?? ""));
 
         // Re-parse to count total rows
         const fullParse = Papa.parse(text, {
@@ -177,9 +176,6 @@ export function CsvImportModal({
 
       const res = await fetch("/api/candidates/import", {
         method: "POST",
-        headers: {
-          "x-user-role": userRole,
-        },
         body: formData,
       });
 
@@ -209,13 +205,10 @@ export function CsvImportModal({
   };
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={importing} aria-label="Importer des candidats"
       className={styles.modalOverlay}
       ref={overlayRef}
       onClick={handleOverlayClick}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Importer des candidats depuis un fichier CSV"
     >
       <div className={styles.modalContent}>
         <div className={styles.modalHeader}>
@@ -255,6 +248,7 @@ export function CsvImportModal({
               aria-label="Cliquez ou déposez un fichier CSV"
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
                   fileInputRef.current?.click();
                 }
               }}
@@ -264,7 +258,8 @@ export function CsvImportModal({
                 Cliquez ou glissez un fichier CSV ici
               </div>
               <div className={styles.dropZoneSubtext}>
-                .csv uniquement — 5 Mo max — Séparateurs: virgule ou point-virgule
+                .csv uniquement — 5 Mo max — Séparateurs: virgule ou
+                point-virgule
               </div>
             </div>
           ) : (
@@ -299,7 +294,9 @@ export function CsvImportModal({
           {preview && !result && (
             <div className={styles.previewSection}>
               <div className={styles.previewTitle}>
-                Aperçu ({preview.totalRows} ligne{preview.totalRows > 1 ? "s" : ""} détectée{preview.totalRows > 1 ? "s" : ""})
+                Aperçu ({preview.totalRows} ligne
+                {preview.totalRows > 1 ? "s" : ""} détectée
+                {preview.totalRows > 1 ? "s" : ""})
               </div>
               <div style={{ overflowX: "auto" }}>
                 <table className={styles.previewTable}>
@@ -324,8 +321,15 @@ export function CsvImportModal({
                 </table>
               </div>
               {preview.totalRows > 5 && (
-                <div style={{ fontSize: "12px", color: "#8C8F8E", textAlign: "center" }}>
-                  … et {preview.totalRows - 5} ligne{preview.totalRows - 5 > 1 ? "s" : ""} de plus
+                <div
+                  style={{
+                    fontSize: "12px",
+                    color: "#8C8F8E",
+                    textAlign: "center",
+                  }}
+                >
+                  … et {preview.totalRows - 5} ligne
+                  {preview.totalRows - 5 > 1 ? "s" : ""} de plus
                 </div>
               )}
             </div>
@@ -352,17 +356,30 @@ export function CsvImportModal({
           {/* Import result summary */}
           {result && (
             <div className={styles.resultSummary}>
+              {result.coverage && (result.coverage.missingRh + result.coverage.missingTechnique > 0) && <p role="status">Capacité insuffisante : {result.coverage.unassignedCandidates} candidatures sans affectation, {result.coverage.missingRh} affectations RH et {result.coverage.missingTechnique} techniques manquantes. Ajustez les capacités dans le tableau de bord.</p>}
               <div className={styles.resultStats}>
-                <div className={`${styles.resultStat} ${styles.resultStatInserted}`}>
-                  <span className={styles.resultStatValue}>{result.inserted}</span>
+                <div
+                  className={`${styles.resultStat} ${styles.resultStatInserted}`}
+                >
+                  <span className={styles.resultStatValue}>
+                    {result.inserted}
+                  </span>
                   <span className={styles.resultStatLabel}>Importés</span>
                 </div>
-                <div className={`${styles.resultStat} ${styles.resultStatSkipped}`}>
-                  <span className={styles.resultStatValue}>{result.skipped}</span>
+                <div
+                  className={`${styles.resultStat} ${styles.resultStatSkipped}`}
+                >
+                  <span className={styles.resultStatValue}>
+                    {result.skipped}
+                  </span>
                   <span className={styles.resultStatLabel}>Doublons</span>
                 </div>
-                <div className={`${styles.resultStat} ${styles.resultStatFailed}`}>
-                  <span className={styles.resultStatValue}>{result.failed}</span>
+                <div
+                  className={`${styles.resultStat} ${styles.resultStatFailed}`}
+                >
+                  <span className={styles.resultStatValue}>
+                    {result.failed}
+                  </span>
                   <span className={styles.resultStatLabel}>Échoués</span>
                 </div>
               </div>
@@ -412,6 +429,6 @@ export function CsvImportModal({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

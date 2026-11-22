@@ -136,19 +136,19 @@
 }
 
 .confirmBtn {
+  composes: primary from "./primaryAction.module.css";
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  border-radius: 9999px;
+
   border: none;
-  background: linear-gradient(135deg, #02a9a2 0%, #0d9488 100%);
+
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(2, 169, 162, 0.25);
-  transition: all 0.2s ease;
+
 }
 
 .confirmBtn:hover:not(:disabled) {
@@ -231,17 +231,17 @@
 }
 
 .finishBtn {
+  composes: primary from "./primaryAction.module.css";
   width: 100%;
   padding: 12px 20px;
-  border-radius: 9999px;
+
   border: none;
-  background: linear-gradient(135deg, #02a9a2 0%, #0d9488 100%);
+
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(2, 169, 162, 0.25);
-  transition: all 0.2s ease;
+
 }
 
 .finishBtn:hover {

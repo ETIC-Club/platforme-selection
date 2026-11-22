@@ -11,10 +11,12 @@
 }
 
 .modal {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   position: relative;
   width: min(580px, 100%);
-  min-height: 480px;
-  overflow: visible;
+  min-height: min(480px, calc(100dvh - 48px));
+
   padding: 34px 38px 36px;
   background: #ffffff;
   border: 1px solid #bfc9c3;
@@ -167,7 +169,7 @@
   right: 12px;
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 14px;
   cursor: pointer;
   padding: 4px;
@@ -336,14 +338,14 @@
 }
 
 .submitButton {
+  composes: primary from "./primaryAction.module.css";
   width: 100%;
   height: 46px;
   margin-top: auto;
   border: 0;
-  border-radius: 7px;
-  background: #0bb29e;
+
   color: #ffffff;
-  font-family: inherit;
+
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -351,11 +353,11 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 0.15s ease;
+
 }
 
 .submitButton:hover:not(:disabled) {
-  background: #09a28f;
+  background: var(--action-gradient);
 }
 
 .submitButton:disabled {

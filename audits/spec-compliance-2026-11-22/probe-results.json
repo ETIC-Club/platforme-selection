@@ -1,0 +1,93 @@
+{
+  "import": {
+    "status": 200,
+    "inserted": 3,
+    "skipped": 0,
+    "failed": 1,
+    "errors": [
+      {
+        "row": 3,
+        "reason": "Nom, prénom et email valide requis."
+      }
+    ]
+  },
+  "rowMapping": [
+    {
+      "candidate": "A",
+      "stored": 1,
+      "originalPhysicalLine": 2
+    },
+    {
+      "candidate": "C",
+      "stored": 2,
+      "originalPhysicalLine": 4
+    },
+    {
+      "candidate": "D",
+      "stored": 3,
+      "originalPhysicalLine": 5
+    }
+  ],
+  "assignmentCoverage": {
+    "candidates": 3,
+    "assignedCandidates": 1
+  },
+  "defaultFieldPermissions": {
+    "visibilityRules": 0,
+    "returnedEmail": "a@example.test",
+    "returnedBio": "Private answer"
+  },
+  "explicitFieldPermissions": {
+    "allowedFields": [
+      "bio"
+    ],
+    "returnedName": "Alpha",
+    "returnedEmail": "",
+    "returnedBio": "Private answer"
+  },
+  "quota": {
+    "maximum": 1,
+    "accepted": 2
+  },
+  "multipleEvaluators": [
+    {
+      "candidate": "D",
+      "RH": 3,
+      "Technique": 3,
+      "distinctSelectors": 6
+    },
+    {
+      "candidate": "C",
+      "RH": 3,
+      "Technique": 3,
+      "distinctSelectors": 6
+    },
+    {
+      "candidate": "A",
+      "RH": 3,
+      "Technique": 3,
+      "distinctSelectors": 6
+    }
+  ],
+  "evaluationHistory": 2,
+  "export": {
+    "status": 200,
+    "acceptedCount": 2,
+    "fileName": "candidats_acceptes_23_2026-11-22.csv",
+    "columns": "﻿\"Prénom\",\"Nom\",\"Email\",\"Téléphone\",\"Statut Final\",\"Filière / Niveau\",\"Compétences\",\"Réponse Technique / Bio\",\"Évaluations & Commentaires\",\"Événement\",\"Date de Clôture\""
+  },
+  "closedEvaluationStatus": 409,
+  "closedEventDeletion": {
+    "status": 200,
+    "evaluationHistoriesBefore": 2,
+    "evaluationHistoriesAfter": 0
+  },
+  "logs": [
+    "IMPORT_CANDIDATES",
+    "UPDATE_CANDIDATE_DECISION",
+    "UPDATE_CANDIDATE_DECISION",
+    "SUBMIT_EVALUATION",
+    "SUBMIT_EVALUATION",
+    "CLOSE_EVENT"
+  ]
+}

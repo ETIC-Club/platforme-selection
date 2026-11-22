@@ -1,5 +1,7 @@
 "use client";
 
+import { Dialog } from "@/components/Dialog";
+
 import { useEffect, useState } from "react";
 import styles from "../admin/users/AddUserModal.module.css";
 
@@ -28,38 +30,20 @@ type EditUserModalProps = {
 
 const roles = ["Admin", "Sélecteur RH", "Sélecteur Dev"];
 
-export default function EditUserModal({
+function EditUserModalForm({
   isOpen,
   user,
   onClose,
   onUserUpdated,
 }: EditUserModalProps) {
-  const [shouldRender, setShouldRender] = useState(false);
-
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState("");
+  const [name, setName] = useState(user?.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [role, setRole] = useState(user?.role ?? "");
   const [event, setEvent] = useState("");
 
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (isOpen && user) {
-      setShouldRender(true);
-      setName(user.name);
-      setEmail(user.email);
-      setRole(user.role);
-      setEvent("");
-    } else if (!isOpen) {
-      const timer = setTimeout(() => {
-        setShouldRender(false);
-      }, 250);
-
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen, user]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -87,7 +71,7 @@ export default function EditUserModal({
     loadEvents();
   }, [isOpen]);
 
-  if (!shouldRender && !isOpen) {
+  if (!isOpen) {
     return null;
   }
 
@@ -97,9 +81,7 @@ export default function EditUserModal({
     role === "Selector RH" ||
     role === "Selector Technique";
 
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!user) {
@@ -115,8 +97,6 @@ export default function EditUserModal({
       alert("Veuillez entrer l'adresse e-mail.");
       return;
     }
-
-
 
     try {
       setIsSaving(true);
@@ -146,7 +126,7 @@ export default function EditUserModal({
       onClose();
     } catch {
       alert(
-        "Une erreur est survenue lors de la modification de l'utilisateur."
+        "Une erreur est survenue lors de la modification de l'utilisateur.",
       );
     } finally {
       setIsSaving(false);
@@ -154,7 +134,7 @@ export default function EditUserModal({
   };
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={isSaving} aria-label="Modifier un utilisateur"
       className={`${styles.overlay} ${
         isOpen ? styles.overlayOpen : styles.overlayClosing
       }`}
@@ -265,12 +245,15 @@ export default function EditUserModal({
             className={styles.submitButton}
             disabled={isSaving}
           >
-            {isSaving
-              ? "Modification..."
-              : "modifier l'utilisateur"}
+            {isSaving ? "Modification..." : "modifier l'utilisateur"}
           </button>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
+}
+export default function EditUserModal(props: EditUserModalProps) {
+  return props.isOpen && props.user ? (
+    <EditUserModalForm key={props.user.id} {...props} />
+  ) : null;
 }

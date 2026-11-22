@@ -62,10 +62,13 @@ async function main() {
     },
   });
 
-  console.log(`✅ Admins ready: ${primaryAdmin.email}, ${eticAdmin.email}, ${esiAdmin.email}`);
+  console.log(
+    `✅ Admins ready: ${primaryAdmin.email}, ${eticAdmin.email}, ${esiAdmin.email}`,
+  );
 
   // Ensure admins NEVER have event selector assignments ("the admin doesn't do selection")
-  await prisma.eventSelector.deleteMany({
+  await prisma.eventSelector.updateMany({
+    data: { isActive: false },
     where: {
       userId: { in: [primaryAdmin.id, eticAdmin.id, esiAdmin.id] },
     },
@@ -83,7 +86,7 @@ async function main() {
     },
   });
 
-  const rhSelector2 = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: "lina.rh@etic-club.net" },
     update: { fullName: "Lina Kaci", isSuperAdmin: false },
     create: {
@@ -105,7 +108,7 @@ async function main() {
     },
   });
 
-  const techSelector2 = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: "yacine.dev@etic-club.net" },
     update: { fullName: "Yacine Mansouri", isSuperAdmin: false },
     create: {
@@ -129,7 +132,8 @@ async function main() {
     trainingCamp = await prisma.event.create({
       data: {
         name: "TRAINING CAMP XIII",
-        description: "Hackathon et camp de sélection intensif annuel du Club ETIC.",
+        description:
+          "Hackathon et camp de sélection intensif annuel du Club ETIC.",
         quotaParticipants: 50,
         nbEvalRh: 1,
         nbEvalTechnique: 1,
@@ -197,19 +201,30 @@ async function main() {
       bio: "Passionnée par l'architecture logicielle, le clean code et les technologies cloud. Expérience pratique en Next.js et Postgres.",
       cvUrl: "https://example.com/cv-ines-moktefi.pdf",
       githubUrl: "https://github.com/ines-mktf",
-      competences: ["TypeScript", "Next.js", "React", "PostgreSQL", "Prisma", "Docker", "Git"],
+      competences: [
+        "TypeScript",
+        "Next.js",
+        "React",
+        "PostgreSQL",
+        "Prisma",
+        "Docker",
+        "Git",
+      ],
       projets: [
         {
           title: "Plateforme Club Selection",
-          description: "Application de gestion de candidatures et évaluations en temps réel pour associations.",
+          description:
+            "Application de gestion de candidatures et évaluations en temps réel pour associations.",
           tags: ["Next.js", "PostgreSQL", "CSS Modules"],
         },
       ],
       finalStatus: "accepte" as const,
       rhDecision: "accepter" as const,
-      rhComment: "Profil exemplaire, communication fluide, grande motivation pour l'équipe.",
+      rhComment:
+        "Profil exemplaire, communication fluide, grande motivation pour l'équipe.",
       techDecision: "accepter" as const,
-      techComment: "Excellentes bases sur Next.js et PostgreSQL, code propre et réfléchi.",
+      techComment:
+        "Excellentes bases sur Next.js et PostgreSQL, code propre et réfléchi.",
     },
     {
       prenom: "Karim",
@@ -220,19 +235,29 @@ async function main() {
       bio: "Développeur backend expérimenté, passionné par les systèmes distribués, le Go et Docker.",
       cvUrl: "https://example.com/cv-karim-belaid.pdf",
       githubUrl: "https://github.com/karim-belaid",
-      competences: ["Go", "Node.js", "Docker", "Kubernetes", "PostgreSQL", "Microservices"],
+      competences: [
+        "Go",
+        "Node.js",
+        "Docker",
+        "Kubernetes",
+        "PostgreSQL",
+        "Microservices",
+      ],
       projets: [
         {
           title: "FastQueue",
-          description: "Système de file de messages asynchrone haute performance.",
+          description:
+            "Système de file de messages asynchrone haute performance.",
           tags: ["Go", "Redis", "Docker"],
         },
       ],
       finalStatus: "accepte" as const,
       rhDecision: "accepter" as const,
-      rhComment: "Esprit d'équipe remarquable et grande maturité dans les réponses.",
+      rhComment:
+        "Esprit d'équipe remarquable et grande maturité dans les réponses.",
       techDecision: "accepter" as const,
-      techComment: "Niveau backend au-dessus de la moyenne. Maîtrise solide du multithreading.",
+      techComment:
+        "Niveau backend au-dessus de la moyenne. Maîtrise solide du multithreading.",
     },
     {
       prenom: "Sara",
@@ -247,15 +272,18 @@ async function main() {
       projets: [
         {
           title: "CampusConnect",
-          description: "Maquettes UI complètes et prototype interactif pour réseau étudiant.",
+          description:
+            "Maquettes UI complètes et prototype interactif pour réseau étudiant.",
           tags: ["Figma", "UI/UX"],
         },
       ],
       finalStatus: "en_attente" as const,
       rhDecision: "accepter" as const,
-      rhComment: "Très communicative et passionnée par l'expérience utilisateur.",
+      rhComment:
+        "Très communicative et passionnée par l'expérience utilisateur.",
       techDecision: "en_attente" as const,
-      techComment: "Très bon profil design, à valider sur l'intégration React autonome.",
+      techComment:
+        "Très bon profil design, à valider sur l'intégration React autonome.",
     },
     {
       prenom: "Walid",
@@ -276,7 +304,8 @@ async function main() {
       ],
       finalStatus: "en_attente" as const,
       rhDecision: "en_attente" as const,
-      rhComment: "Bonne motivation mais disponibilité à confirmer pour les week-ends.",
+      rhComment:
+        "Bonne motivation mais disponibilité à confirmer pour les week-ends.",
       techDecision: "accepter" as const,
       techComment: "Bonnes bases en mobile et intégration API.",
     },
@@ -293,9 +322,11 @@ async function main() {
       projets: [],
       finalStatus: "refuse" as const,
       rhDecision: "rejeter" as const,
-      rhComment: "Profil encore hésitant sur son engagement associatif cette année.",
+      rhComment:
+        "Profil encore hésitant sur son engagement associatif cette année.",
       techDecision: "rejeter" as const,
-      techComment: "Bonne logique algorithmique mais manque d'expérience pratique en dev web/mobile.",
+      techComment:
+        "Bonne logique algorithmique mais manque d'expérience pratique en dev web/mobile.",
     },
     {
       prenom: "Yasmine",
@@ -306,19 +337,29 @@ async function main() {
       bio: "Passionnée par le DevOps, l'automatisation CI/CD et l'administration Linux.",
       cvUrl: "https://example.com/cv-yasmine-ziani.pdf",
       githubUrl: "https://github.com/yasmine-ziani",
-      competences: ["Linux", "Bash", "GitHub Actions", "Docker", "Python", "Terraform"],
+      competences: [
+        "Linux",
+        "Bash",
+        "GitHub Actions",
+        "Docker",
+        "Python",
+        "Terraform",
+      ],
       projets: [
         {
           title: "DeployBot",
-          description: "Script d'orchestration CI/CD pour déploiement zero-downtime.",
+          description:
+            "Script d'orchestration CI/CD pour déploiement zero-downtime.",
           tags: ["Bash", "Docker", "CI/CD"],
         },
       ],
       finalStatus: "accepte" as const,
       rhDecision: "accepter" as const,
-      rhComment: "Dynamique, enthousiaste et proactive. Parfaite pour animer des ateliers.",
+      rhComment:
+        "Dynamique, enthousiaste et proactive. Parfaite pour animer des ateliers.",
       techDecision: "accepter" as const,
-      techComment: "Excellentes compétences DevOps, un atout majeur pour l'infrastructure.",
+      techComment:
+        "Excellentes compétences DevOps, un atout majeur pour l'infrastructure.",
     },
     {
       prenom: "Sofiane",
@@ -346,7 +387,13 @@ async function main() {
       bio: "Passionné de cybersécurité, tests d'intrusion éthiques et sécurité applicative web.",
       cvUrl: "https://example.com/cv-islam-slimani.pdf",
       githubUrl: "https://github.com/islam-slimani",
-      competences: ["Cybersecurity", "Network Security", "Python", "Linux", "Burp Suite"],
+      competences: [
+        "Cybersecurity",
+        "Network Security",
+        "Python",
+        "Linux",
+        "Burp Suite",
+      ],
       projets: [],
       finalStatus: "accepte" as const,
       rhDecision: "accepter" as const,
@@ -384,7 +431,8 @@ async function main() {
       projets: [
         {
           title: "3D Portfolio Showcase",
-          description: "Site interactif avec scènes 3D immersives et shaders personnalisés.",
+          description:
+            "Site interactif avec scènes 3D immersives et shaders personnalisés.",
           tags: ["Three.js", "WebGL", "React"],
         },
       ],
@@ -509,7 +557,9 @@ async function main() {
     rowNumber++;
   }
 
-  console.log(`✅ Training Camp XIII seeded with ${trainingCampCandidates.length} candidates and evaluations.`);
+  console.log(
+    `✅ Training Camp XIII seeded with ${trainingCampCandidates.length} candidates and evaluations.`,
+  );
 
   // =========================================================================
   // 4. HISTORY EVENTS ("event1 event2 ect")
@@ -517,56 +567,158 @@ async function main() {
   const historyEventsData = [
     {
       name: "Event 1 - Winter Hackathon 2026",
-      description: "Hackathon intensif de 48h axé sur les technologies web, cloud et IA.",
+      description:
+        "Hackathon intensif de 48h axé sur les technologies web, cloud et IA.",
       quotaParticipants: 50,
       status: "termine" as const,
       createdAt: new Date("2026-01-10T09:00:00Z"),
       closedAt: new Date("2026-01-12T18:00:00Z"),
       candidates: [
-        { prenom: "Nabil", nom: "Bentaleb", email: "nb_bentaleb@esi.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Excellente prestation." },
-        { prenom: "Youcef", nom: "Atal", email: "ya_atal@usthb.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Projet très complet." },
-        { prenom: "Baghdad", nom: "Bounedjah", email: "bb_bounedjah@esi.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Bonne présentation orale." },
-        { prenom: "Aissa", nom: "Mandi", email: "am_mandi@univ-blida.dz", finalStatus: "refuse" as const, decision: "rejeter" as const, comment: "Projet inachevé." },
+        {
+          prenom: "Nabil",
+          nom: "Bentaleb",
+          email: "nb_bentaleb@esi.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Excellente prestation.",
+        },
+        {
+          prenom: "Youcef",
+          nom: "Atal",
+          email: "ya_atal@usthb.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Projet très complet.",
+        },
+        {
+          prenom: "Baghdad",
+          nom: "Bounedjah",
+          email: "bb_bounedjah@esi.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Bonne présentation orale.",
+        },
+        {
+          prenom: "Aissa",
+          nom: "Mandi",
+          email: "am_mandi@univ-blida.dz",
+          finalStatus: "refuse" as const,
+          decision: "rejeter" as const,
+          comment: "Projet inachevé.",
+        },
       ],
     },
     {
       name: "Event 2 - Tech Bootcamp 2025",
-      description: "Bootcamp et sélection pour la formation avancée Fullstack et DevOps.",
+      description:
+        "Bootcamp et sélection pour la formation avancée Fullstack et DevOps.",
       quotaParticipants: 40,
       status: "termine" as const,
       createdAt: new Date("2025-11-05T09:00:00Z"),
       closedAt: new Date("2025-11-08T18:00:00Z"),
       candidates: [
-        { prenom: "Riyad", nom: "Mahrez", email: "mr_mahrez@usthb.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Leader technique naturel." },
-        { prenom: "Ismael", nom: "Bennacer", email: "ib_bennacer@esi.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Code très structuré." },
-        { prenom: "Adam", nom: "Ounas", email: "ao_ounas@enp.edu.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Créatif et rapide." },
-        { prenom: "Faouzi", nom: "Ghoulam", email: "fg_ghoulam@enp.edu.dz", finalStatus: "refuse" as const, decision: "rejeter" as const, comment: "Absence lors du pitch final." },
+        {
+          prenom: "Riyad",
+          nom: "Mahrez",
+          email: "mr_mahrez@usthb.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Leader technique naturel.",
+        },
+        {
+          prenom: "Ismael",
+          nom: "Bennacer",
+          email: "ib_bennacer@esi.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Code très structuré.",
+        },
+        {
+          prenom: "Adam",
+          nom: "Ounas",
+          email: "ao_ounas@enp.edu.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Créatif et rapide.",
+        },
+        {
+          prenom: "Faouzi",
+          nom: "Ghoulam",
+          email: "fg_ghoulam@enp.edu.dz",
+          finalStatus: "refuse" as const,
+          decision: "rejeter" as const,
+          comment: "Absence lors du pitch final.",
+        },
       ],
     },
     {
       name: "Event 3 - Spring Challenge 2025",
-      description: "Compétition de design d'interfaces, ergonomie logicielle et pitch d'idées.",
+      description:
+        "Compétition de design d'interfaces, ergonomie logicielle et pitch d'idées.",
       quotaParticipants: 35,
       status: "termine" as const,
       createdAt: new Date("2025-05-02T09:00:00Z"),
       closedAt: new Date("2025-05-04T18:00:00Z"),
       candidates: [
-        { prenom: "Yacine", nom: "Brahimi", email: "yb_brahimi@esi.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Design exceptionnel." },
-        { prenom: "Houssem", nom: "Aouar", email: "ha_aouar@esi.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Excellente ergonomie." },
-        { prenom: "Carl", nom: "Medjani", email: "cm_medjani@usthb.dz", finalStatus: "refuse" as const, decision: "rejeter" as const, comment: "Hors sujet sur la thématique." },
+        {
+          prenom: "Yacine",
+          nom: "Brahimi",
+          email: "yb_brahimi@esi.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Design exceptionnel.",
+        },
+        {
+          prenom: "Houssem",
+          nom: "Aouar",
+          email: "ha_aouar@esi.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Excellente ergonomie.",
+        },
+        {
+          prenom: "Carl",
+          nom: "Medjani",
+          email: "cm_medjani@usthb.dz",
+          finalStatus: "refuse" as const,
+          decision: "rejeter" as const,
+          comment: "Hors sujet sur la thématique.",
+        },
       ],
     },
     {
       name: "Event 4 - ETIC Selection Days 2024",
-      description: "Journées annuelles de sélection des nouveaux membres actifs du club.",
+      description:
+        "Journées annuelles de sélection des nouveaux membres actifs du club.",
       quotaParticipants: 60,
       status: "termine" as const,
       createdAt: new Date("2024-10-01T09:00:00Z"),
       closedAt: new Date("2024-10-03T18:00:00Z"),
       candidates: [
-        { prenom: "Hicham", nom: "Boudaoui", email: "hb_boudaoui@usthb.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Très motivé et impliqué." },
-        { prenom: "Farid", nom: "Boulaya", email: "fb_boulaya@enp.edu.dz", finalStatus: "accepte" as const, decision: "accepter" as const, comment: "Bon esprit d'équipe." },
-        { prenom: "Rachid", nom: "Ghezzal", email: "rg_ghezzal@univ-blida.dz", finalStatus: "refuse" as const, decision: "rejeter" as const, comment: "Disponibilité insuffisante." },
+        {
+          prenom: "Hicham",
+          nom: "Boudaoui",
+          email: "hb_boudaoui@usthb.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Très motivé et impliqué.",
+        },
+        {
+          prenom: "Farid",
+          nom: "Boulaya",
+          email: "fb_boulaya@enp.edu.dz",
+          finalStatus: "accepte" as const,
+          decision: "accepter" as const,
+          comment: "Bon esprit d'équipe.",
+        },
+        {
+          prenom: "Rachid",
+          nom: "Ghezzal",
+          email: "rg_ghezzal@univ-blida.dz",
+          finalStatus: "refuse" as const,
+          decision: "rejeter" as const,
+          comment: "Disponibilité insuffisante.",
+        },
       ],
     },
   ];
@@ -681,12 +833,16 @@ async function main() {
     }
   }
 
-  console.log(`✅ History events (Event 1, Event 2, Event 3, Event 4) created with candidates and evaluations.`);
+  console.log(
+    `✅ History events (Event 1, Event 2, Event 3, Event 4) created with candidates and evaluations.`,
+  );
   console.log("\n🎉 Seed v2 finished successfully!");
   console.log("-------------------------------------------------------");
   console.log(`Admin email: admaneo99@gmail.com (Super Admin)`);
   console.log(`Training Camp: ${trainingCamp.name} (Active, status: en_cours)`);
-  console.log(`History Events: Event 1, Event 2, Event 3, Event 4 (status: termine)`);
+  console.log(
+    `History Events: Event 1, Event 2, Event 3, Event 4 (status: termine)`,
+  );
   console.log("-------------------------------------------------------");
 }
 

@@ -1,208 +1,88 @@
-import { NextResponse } from "next/server";
-
+import { Prisma } from "@prisma/client";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { withApiAuth, HttpError } from "@/lib/auth";
 
-export async function GET(request: Request) {
-  try {
-    if (!prisma) {
-      return NextResponse.json(
-        { error: "Database is not configured." },
-        { status: 500 }
-      );
+export const GET = withApiAuth(async (request: NextRequest) => {
+  const params = request.nextUrl.searchParams;
+  const search = params.get("search")?.trim().toLowerCase() ?? "";
+  const category = params.get("category")?.toLowerCase() ?? "all";
+  const dates: { gte?: Date; lte?: Date } = {};
+  for (const [parameter, key, suffix] of [
+    ["startDate", "gte", "T00:00:00.000Z"],
+    ["endDate", "lte", "T23:59:59.999Z"],
+  ] as const) {
+    const value = params.get(parameter);
+    if (value) {
+      const date = new Date(value + suffix);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || isNaN(date.getTime()))
+        throw new HttpError(400, "Date invalide.");
+      dates[key] = date;
     }
-
-    const { searchParams } = new URL(request.url);
-
-    const search =
-      searchParams.get("search")?.trim().toLowerCase() || "";
-
-    const category =
-      searchParams.get("category")?.toLowerCase() || "all";
-
-    const startDate = searchParams.get("startDate") || "";
-    const endDate = searchParams.get("endDate") || "";
-
-    const createdAtFilter: {
-      gte?: Date;
-      lte?: Date;
-    } = {};
-
-    if (startDate) {
-      createdAtFilter.gte = new Date(
-        `${startDate}T00:00:00`
-      );
-    }
-
-    if (endDate) {
-      createdAtFilter.lte = new Date(
-        `${endDate}T23:59:59.999`
-      );
-    }
-
-    const events = await prisma.event.findMany({
-      where: {
-        OR: [
-          { status: "termine" },
-          { closedAt: { not: null } },
-        ],
-
-        ...(startDate || endDate
-          ? {
-              createdAt: createdAtFilter,
-            }
-          : {}),
-      },
-
-      include: {
-        candidates: {
-          include: {
-            assignments: {
-              include: {
-                evaluation: true,
-              },
-            },
-          },
-        },
-      },
-
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
-
-    const formattedEvents = events
+  }
+  const events = await prisma.event.findMany({
+    where: {
+      status: "termine",
+      ...(Object.keys(dates).length ? { createdAt: dates } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { description: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: { _count: { select: { candidates: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const counts = await prisma.candidate.groupBy({
+    by: ["eventId", "finalStatus"],
+    where: { eventId: { in: events.map((e) => e.id) } },
+    _count: true,
+  });
+  const eventIds = events.map((event) => event.id);
+  const evaluations = eventIds.length
+    ? await prisma.$queryRaw<Array<{ eventId: number; count: number }>>`
+    SELECT c.event_id AS "eventId", COUNT(*)::int AS count
+    FROM evaluations e JOIN assignments a ON a.id = e.assignment_id JOIN candidates c ON c.id = a.candidate_id
+    WHERE c.event_id IN (${Prisma.join(eventIds)}) GROUP BY c.event_id
+  `
+    : [];
+  const evaluationCounts = new Map(
+    evaluations.map((row) => [row.eventId, row.count]),
+  );
+  return NextResponse.json(
+    events
       .map((event) => {
-        /*
-         * Category is derived from the event name/description
-         * because the current Event model doesn't have a
-         * dedicated category field.
-         */
-        const eventText = `${event.name} ${
-          event.description || ""
-        }`.toLowerCase();
-
-        const isHackathon =
-          eventText.includes("hackathon") ||
-          eventText.includes("camp");
-
-        const eventCategory = isHackathon
+        const text = `${event.name} ${event.description ?? ""}`.toLowerCase();
+        const eventCategory = /hackathon|camp/.test(text)
           ? "hackathons"
           : "workshops";
-
-        /*
-         * Required participants.
-         */
-        const required = event.quotaParticipants ?? 0;
-
-        /*
-         * Get all evaluations for this event.
-         */
-        const evaluations = event.candidates.flatMap(
-          (candidate) =>
-            candidate.assignments
-              .map((assignment) => assignment.evaluation)
-              .filter(
-                (
-                  evaluation
-                ): evaluation is NonNullable<
-                  typeof evaluation
-                > => evaluation !== null
-              )
-        );
-
-        /*
-         * Evaluation statistics.
-         */
-        const acceptedCount = evaluations.filter(
-          (evaluation) =>
-            evaluation.decision === "accepter"
-        ).length;
-
-        const rejectedCount = evaluations.filter(
-          (evaluation) =>
-            evaluation.decision === "rejeter"
-        ).length;
-
-        /*
-         * Satisfaction.
-         *
-         * accepted evaluations / all evaluations * 100
-         */
-        const satisfaction =
-          evaluations.length > 0
-            ? Math.round(
-                (acceptedCount / evaluations.length) * 100
-              )
-            : 0;
-
-        const date = event.createdAt
-          .toISOString()
-          .split("T")[0];
-
-        const formattedDate =
-          event.createdAt.toLocaleDateString("en-US", {
-            day: "numeric",
-            month: "short",
-          });
-
+        const acceptedCount =
+          counts.find(
+            (c) => c.eventId === event.id && c.finalStatus === "accepte",
+          )?._count ?? 0;
+        const rejectedCount =
+          counts.find(
+            (c) => c.eventId === event.id && c.finalStatus === "refuse",
+          )?._count ?? 0;
         return {
           id: event.id,
           title: event.name,
-
-          subtitle: `${
-            eventCategory === "hackathons"
-              ? "HACKATHON"
-              : "WORKSHOP"
-          } - ${formattedDate}`,
-
-          date,
-          required,
-          satisfaction,
+          subtitle: `${eventCategory === "hackathons" ? "HACKATHON" : "WORKSHOP"} - ${event.createdAt.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`,
+          date: event.createdAt.toISOString().split("T")[0],
+          required: event.quotaParticipants ?? 0,
+          satisfaction: event._count.candidates
+            ? Math.round((acceptedCount / event._count.candidates) * 100)
+            : 0,
           category: eventCategory,
-
-          /*
-           * Extra details used by the History details modal.
-           */
-          candidatesCount: event.candidates.length,
-          evaluationsCount: evaluations.length,
+          candidatesCount: event._count.candidates,
+          evaluationsCount: evaluationCounts.get(event.id) ?? 0,
           acceptedCount,
           rejectedCount,
         };
       })
-      .filter((event) => {
-        /*
-         * Search filter.
-         */
-        if (
-          search &&
-          !event.title.toLowerCase().includes(search) &&
-          !event.subtitle.toLowerCase().includes(search) &&
-          !event.category.toLowerCase().includes(search) &&
-          !event.date.toLowerCase().includes(search)
-        ) {
-          return false;
-        }
-
-        /*
-         * Category filter.
-         */
-        if (
-          category !== "all" &&
-          event.category.toLowerCase() !== category
-        ) {
-          return false;
-        }
-
-        return true;
-      });
-
-    return NextResponse.json(formattedEvents);
-  } catch (error) {
-    console.error("GET /api/history error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to load history events." },
-      { status: 500 }
-    );
-  }
-}
+      .filter((event) => category === "all" || event.category === category),
+  );
+});

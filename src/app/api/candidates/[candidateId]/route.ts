@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getCandidateDetail } from '@/lib/candidate-detail'
+import { withApiAuth } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { getCandidateDetail } from "@/lib/candidate-detail";
 
 /**
  * GET /api/candidates/42
@@ -9,17 +10,19 @@ import { getCandidateDetail } from '@/lib/candidate-detail'
  * Next.js matches GET and PATCH on the same URL to different route.ts
  * files depending on which folder they're actually in.
  */
-export async function GET(
+async function GETHandler(
   request: NextRequest,
-  { params }: { params: Promise<{ candidateId: string }> }
+  { params }: { params: Promise<{ candidateId: string }> },
 ) {
-  const { candidateId: candidateIdParam } = await params
-  const candidateId = Number(candidateIdParam)
-  const detail = await getCandidateDetail(candidateId)
+  const { candidateId: candidateIdParam } = await params;
+  const candidateId = Number(candidateIdParam);
+  const detail = await getCandidateDetail(candidateId);
 
   if (!detail) {
-    return NextResponse.json({ error: 'Candidate not found' }, { status: 404 })
+    return NextResponse.json({ error: "Candidate not found" }, { status: 404 });
   }
 
-  return NextResponse.json(detail)
+  return NextResponse.json(detail);
 }
+
+export const GET = withApiAuth(GETHandler);

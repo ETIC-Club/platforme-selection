@@ -1,67 +1,111 @@
-import { describe, it, expect } from "vitest";
-import {
-  getCandidatesByEvent,
-  submitCandidateEvaluation,
-} from "@/services/candidateService";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+const mocks = vi.hoisted(() => ({
+  actor: { id: 7, isSuperAdmin: false },
+  tx: {
+    candidate: { findUnique: vi.fn() },
+    assignment: { findFirst: vi.fn() },
+    evaluation: { upsert: vi.fn() },
+    evaluationHistory: { create: vi.fn() },
+    log: { create: vi.fn() },
+  },
+  lock: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({
+  getActor: async () => mocks.actor,
+  lockEvent: (...args: unknown[]) => mocks.lock(...args),
+  HttpError: class extends Error {
+    constructor(
+      public status: number,
+      message: string,
+    ) {
+      super(message);
+    }
+  },
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: (callback: (tx: typeof mocks.tx) => unknown) =>
+      callback(mocks.tx),
+  },
+}));
+import { submitCandidateEvaluation } from "@/services/candidateService";
 
-describe("Candidate Service", () => {
-  it("fetches candidates for an event", async () => {
-    const candidates = await getCandidatesByEvent(1);
-    expect(Array.isArray(candidates)).toBe(true);
-    expect(candidates.length).toBeGreaterThan(0);
-
-    const first = candidates[0];
-    expect(first).toHaveProperty("nom");
-    expect(first).toHaveProperty("prenom");
-    expect(first).toHaveProperty("competences");
-    expect(first).toHaveProperty("projets");
-    expect(first).toHaveProperty("evaluations");
-  });
-
-  it("successfully evaluates a candidate and updates status and timestamp", async () => {
-    const testComment = "Très bon profil, maîtrise technique avérée.";
-    const result = await submitCandidateEvaluation({
-      candidateId: 1,
-      selectorName: "Amira Test",
-      selectorType: "Technique",
-      decision: "accepter",
-      comment: testComment,
+describe("persisted candidate evaluations", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.actor.isSuperAdmin = false;
+    mocks.tx.candidate.findUnique.mockResolvedValue({
+      id: 42,
+      eventId: 3,
+      finalStatus: null,
     });
-
+    mocks.tx.assignment.findFirst.mockResolvedValue({
+      id: 9,
+      evaluation: { id: 2, decision: "rejeter", comment: "old" },
+    });
+    mocks.tx.evaluation.upsert.mockResolvedValue({
+      id: 2,
+      decision: "accepter",
+    });
+  });
+  it("persists evaluation and history under the event lock without changing final status", async () => {
+    const result = await submitCandidateEvaluation({
+      candidateId: 42,
+      decision: "accepter",
+      comment: "saved",
+    });
     expect(result.success).toBe(true);
-    expect(result.candidate.finalStatus).toBe("accepte");
-
-    const latestEval = result.candidate.evaluations.find(
-      (e) => e.selectorName === "Amira Test"
+    expect(mocks.lock).toHaveBeenCalledWith(mocks.tx, 3);
+    expect(mocks.tx.evaluation.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { assignmentId: 9 },
+        update: expect.objectContaining({
+          decision: "accepter",
+          comment: "saved",
+        }),
+      }),
     );
-    expect(latestEval).toBeDefined();
-    expect(latestEval?.decision).toBe("accepter");
-    expect(latestEval?.comment).toBe(testComment);
-    expect(latestEval?.evaluatedAt).toBeDefined();
+    expect(mocks.tx.evaluationHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        previousDecision: "rejeter",
+        newDecision: "accepter",
+        modifiedBy: 7,
+      }),
+    });
+    expect(mocks.tx.log.create).toHaveBeenCalled();
   });
-
-  it("throws an error when candidate does not exist", async () => {
+  it("rejects candidates outside the authenticated selector assignments", async () => {
+    mocks.tx.assignment.findFirst.mockResolvedValue(null);
     await expect(
       submitCandidateEvaluation({
-        candidateId: 99999,
-        selectorName: "Test",
-        selectorType: "RH",
-        decision: "rejeter",
-        comment: "N/A",
-      })
-    ).rejects.toThrow("Candidate not found");
-  });
-
-  it("rejects evaluation submission from STANDARD_USER", async () => {
-    await expect(
-      submitCandidateEvaluation({
-        candidateId: 1,
-        selectorName: "Member User",
-        selectorType: "RH",
+        candidateId: 42,
         decision: "accepter",
-        comment: "Test unauthorized",
-        userRole: "STANDARD_USER",
-      })
-    ).rejects.toThrow("Action non autorisée: les utilisateurs standard sont en lecture seule.");
+        comment: "",
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(mocks.tx.evaluation.upsert).not.toHaveBeenCalled();
+  });
+  it("propagates closed-event conflicts without saving", async () => {
+    mocks.lock.mockRejectedValueOnce(
+      Object.assign(new Error("closed"), { status: 409 }),
+    );
+    await expect(
+      submitCandidateEvaluation({
+        candidateId: 42,
+        decision: "accepter",
+        comment: "",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(mocks.tx.evaluation.upsert).not.toHaveBeenCalled();
+  });
+  it("does not permit administrator evaluations", async () => {
+    mocks.actor.isSuperAdmin = true;
+    await expect(
+      submitCandidateEvaluation({
+        candidateId: 42,
+        decision: "accepter",
+        comment: "",
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

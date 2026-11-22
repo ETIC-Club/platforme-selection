@@ -1,3 +1,4 @@
+import { withApiAuth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -8,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 // with evaluation status, used by the /selectors/[id] page.
 // ────────────────────────────────────────────────────────────────
 
-export async function GET(
+async function GETHandler(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ) {
@@ -22,10 +23,7 @@ export async function GET(
   const { id: rawId } = await ctx.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) {
-    return NextResponse.json(
-      { error: "Invalid selector id" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid selector id" }, { status: 400 });
   }
 
   try {
@@ -66,7 +64,9 @@ export async function GET(
 
     const assignments = eventSelector.assignments.map((a) => ({
       id: a.id,
-      candidateName: `${a.candidate.prenom ?? ""} ${a.candidate.nom ?? ""}`.trim() || "Candidat",
+      candidateName:
+        `${a.candidate.prenom ?? ""} ${a.candidate.nom ?? ""}`.trim() ||
+        "Candidat",
       candidateEmail: a.candidate.email ?? "",
       decision: a.evaluation?.decision ?? null,
       evaluatedAt: a.evaluation?.evaluatedAt?.toISOString() ?? null,
@@ -92,3 +92,5 @@ export async function GET(
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withApiAuth(GETHandler);

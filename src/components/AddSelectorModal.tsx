@@ -1,5 +1,7 @@
 "use client";
 
+import { Dialog } from "@/components/Dialog";
+
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import styles from "./AddSelectorModal.module.css";
 
@@ -44,7 +46,9 @@ export function AddSelectorModal({
   onClose,
   onSelectorAdded,
 }: AddSelectorModalProps) {
-  const [selectedEventId, setSelectedEventId] = useState<number | null>(fixedEventId ?? null);
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(
+    fixedEventId ?? null,
+  );
   const [events, setEvents] = useState<EventOption[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(!fixedEventId);
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +80,10 @@ export function AddSelectorModal({
   // Click outside combobox to close dropdown
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (comboboxRef.current && !comboboxRef.current.contains(e.target as Node)) {
+      if (
+        comboboxRef.current &&
+        !comboboxRef.current.contains(e.target as Node)
+      ) {
         setShowDropdown(false);
       }
     };
@@ -95,10 +102,12 @@ export function AddSelectorModal({
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data.events) {
-            const list: EventOption[] = data.events.map((e: { id: number; name: string }) => ({
-              id: e.id,
-              name: e.name,
-            }));
+            const list: EventOption[] = data.events.map(
+              (e: { id: number; name: string }) => ({
+                id: e.id,
+                name: e.name,
+              }),
+            );
             setEvents(list);
             if (list.length > 0 && selectedEventId === null) {
               setSelectedEventId(list[0].id);
@@ -113,7 +122,9 @@ export function AddSelectorModal({
     }
 
     loadEvents();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [fixedEventId, selectedEventId]);
 
   // Pre-load all available users on modal open for instant filtering
@@ -127,7 +138,7 @@ export function AddSelectorModal({
           const data = await res.json();
           const list: UserOption[] = Array.isArray(data)
             ? data
-            : (data.users || []);
+            : data.users || [];
           if (isMounted) {
             setAllUsers(list);
           }
@@ -140,7 +151,9 @@ export function AddSelectorModal({
     }
 
     loadUsers();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Normalized list of existing selector emails for fast lookup
@@ -157,16 +170,20 @@ export function AddSelectorModal({
     const q = searchQuery.toLowerCase().trim();
 
     return allUsers.filter((u) => {
+      if (u.roleType === "admin") return false;
       // 1. DO NOT DISPLAY people that are already in the event
       if (existingUserIdsSet.has(u.id)) return false;
-      if (normalizedExistingEmails.has(u.email.toLowerCase().trim())) return false;
+      if (normalizedExistingEmails.has(u.email.toLowerCase().trim()))
+        return false;
 
       // 2. Role filter check (All, DEV, RH)
       if (roleFilter === "dev") {
-        const isDev = u.roleType === "selector_dev" || u.role.toLowerCase().includes("dev");
+        const isDev =
+          u.roleType === "selector_dev" || u.role.toLowerCase().includes("dev");
         if (!isDev) return false;
       } else if (roleFilter === "rh") {
-        const isRh = u.roleType === "selector_rh" || u.role.toLowerCase().includes("rh");
+        const isRh =
+          u.roleType === "selector_rh" || u.role.toLowerCase().includes("rh");
         if (!isRh) return false;
       }
 
@@ -176,7 +193,13 @@ export function AddSelectorModal({
       const matchEmail = u.email.toLowerCase().includes(q);
       return matchName || matchEmail;
     });
-  }, [allUsers, existingUserIdsSet, normalizedExistingEmails, roleFilter, searchQuery]);
+  }, [
+    allUsers,
+    existingUserIdsSet,
+    normalizedExistingEmails,
+    roleFilter,
+    searchQuery,
+  ]);
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
@@ -203,10 +226,14 @@ export function AddSelectorModal({
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev < filteredUsers.length - 1 ? prev + 1 : 0));
+      setHighlightedIndex((prev) =>
+        prev < filteredUsers.length - 1 ? prev + 1 : 0,
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : filteredUsers.length - 1));
+      setHighlightedIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredUsers.length - 1,
+      );
     } else if (e.key === "Enter" && highlightedIndex >= 0) {
       e.preventDefault();
       handleSelectUser(filteredUsers[highlightedIndex]);
@@ -269,7 +296,9 @@ export function AddSelectorModal({
 
     const quota = parseInt(targetCandidates, 10);
     if (isNaN(quota) || quota <= 0) {
-      setError("Veuillez saisir un nombre valide de candidats à évaluer (minimum 1).");
+      setError(
+        "Veuillez saisir un nombre valide de candidats à évaluer (minimum 1).",
+      );
       return;
     }
 
@@ -308,13 +337,10 @@ export function AddSelectorModal({
       selectedUser.role.toLowerCase().includes("rh"));
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={submitting} aria-label="Ajouter un sélecteur"
       className={`${styles.overlay} ${styles.overlayOpen}`}
       ref={overlayRef}
       onClick={handleOverlayClick}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Ajouter un sélecteur"
     >
       <div
         className={`${styles.modal} ${styles.modalOpen}`}
@@ -338,11 +364,23 @@ export function AddSelectorModal({
             <div className={styles.field}>
               <label>Événement *</label>
               {loadingEvents ? (
-                <div style={{ fontSize: "13px", color: "#8C8F8E", padding: "10px 0" }}>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    color: "#8C8F8E",
+                    padding: "10px 0",
+                  }}
+                >
                   Chargement des événements...
                 </div>
               ) : events.length === 0 ? (
-                <div style={{ fontSize: "13px", color: "#8C8F8E", padding: "10px 0" }}>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    color: "#8C8F8E",
+                    padding: "10px 0",
+                  }}
+                >
                   Aucun événement trouvé. Créez-en un d&apos;abord.
                 </div>
               ) : (
@@ -420,12 +458,16 @@ export function AddSelectorModal({
                   autoComplete="off"
                   role="combobox"
                   aria-expanded={showDropdown}
+                  aria-controls="selector-user-options"
                   aria-autocomplete="list"
                   disabled={!!selectedUser}
                 />
                 {loadingUsers && (
                   <div className={styles.comboboxSpinner}>
-                    <span className={styles.spinner} style={{ width: 14, height: 14, borderWidth: "2px" }} />
+                    <span
+                      className={styles.spinner}
+                      style={{ width: 14, height: 14, borderWidth: "2px" }}
+                    />
                   </div>
                 )}
                 {searchQuery && !selectedUser && (
@@ -446,7 +488,11 @@ export function AddSelectorModal({
 
               {/* Suggestions Dropdown */}
               {showDropdown && !selectedUser && filteredUsers.length > 0 && (
-                <ul className={styles.comboboxDropdown} role="listbox">
+                <ul
+                  id="selector-user-options"
+                  className={styles.comboboxDropdown}
+                  role="listbox"
+                >
                   {filteredUsers.map((user, idx) => {
                     const isRh =
                       user.roleType === "selector_rh" ||
@@ -457,7 +503,9 @@ export function AddSelectorModal({
                       <li
                         key={user.id}
                         className={`${styles.comboboxOption} ${
-                          idx === highlightedIndex ? styles.comboboxOptionHighlighted : ""
+                          idx === highlightedIndex
+                            ? styles.comboboxOptionHighlighted
+                            : ""
                         }`}
                         onClick={() => handleSelectUser(user)}
                         onMouseEnter={() => setHighlightedIndex(idx)}
@@ -469,7 +517,10 @@ export function AddSelectorModal({
                         </div>
                         <div className={styles.comboboxOptionInfo}>
                           <span className={styles.comboboxOptionName}>
-                            {highlightMatch(user.name || user.email, searchQuery)}
+                            {highlightMatch(
+                              user.name || user.email,
+                              searchQuery,
+                            )}
                           </span>
                           {user.name && (
                             <span className={styles.comboboxOptionEmail}>
@@ -483,8 +534,8 @@ export function AddSelectorModal({
                             isAdmin
                               ? styles.optionRoleAdmin
                               : isRh
-                              ? styles.optionRoleRh
-                              : styles.optionRoleDev
+                                ? styles.optionRoleRh
+                                : styles.optionRoleDev
                           }`}
                         >
                           {isAdmin ? "Admin" : isRh ? "RH" : "DEV"}
@@ -495,16 +546,23 @@ export function AddSelectorModal({
                 </ul>
               )}
 
-              {showDropdown && !selectedUser && filteredUsers.length === 0 && !loadingUsers && (
-                <div
-                  className={styles.comboboxDropdown}
-                  style={{ padding: "14px 16px", color: "#6b7280", fontSize: "13px" }}
-                >
-                  {searchQuery
-                    ? "Aucun utilisateur disponible trouvé."
-                    : "Tous les utilisateurs de ce type sont déjà ajoutés à cet événement."}
-                </div>
-              )}
+              {showDropdown &&
+                !selectedUser &&
+                filteredUsers.length === 0 &&
+                !loadingUsers && (
+                  <div
+                    className={styles.comboboxDropdown}
+                    style={{
+                      padding: "14px 16px",
+                      color: "#6b7280",
+                      fontSize: "13px",
+                    }}
+                  >
+                    {searchQuery
+                      ? "Aucun utilisateur disponible trouvé."
+                      : "Tous les utilisateurs de ce type sont déjà ajoutés à cet événement."}
+                  </div>
+                )}
             </div>
           </div>
 
@@ -558,7 +616,8 @@ export function AddSelectorModal({
               disabled={submitting}
             />
             <span className={styles.fieldHelper}>
-              Nombre de candidats que ce sélecteur devra évaluer pour cet événement.
+              Nombre de candidats que ce sélecteur devra évaluer pour cet
+              événement.
             </span>
           </div>
 
@@ -586,7 +645,7 @@ export function AddSelectorModal({
           </button>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

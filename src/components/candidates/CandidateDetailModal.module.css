@@ -41,7 +41,7 @@
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a8a8a;
+  color: var(--text-muted);
   margin-bottom: 8px;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .selectorType {
-  color: #8a8a8a;
+  color: var(--text-muted);
   font-weight: 400;
 }
 

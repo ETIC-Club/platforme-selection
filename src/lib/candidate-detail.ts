@@ -1,24 +1,33 @@
-import { prisma } from './prisma'
+import {
+  getActor,
+  candidateScope,
+  visibleFields,
+  filterCandidateFields,
+  HttpError,
+} from "./auth";
+import { prisma } from "./prisma";
 
 export interface CandidateDetailEvaluation {
-  selectorName: string
-  selectorType: 'RH' | 'Technique'
-  decision: 'accepter' | 'rejeter' | 'en_attente' | null
-  comment: string | null
-  evaluatedAt: string | null // ISO string - dates get serialized to strings once they cross into JSON
+  selectorName: string;
+  selectorType: "RH" | "Technique";
+  decision: "accepter" | "rejeter" | "en_attente" | null;
+  comment: string | null;
+  evaluatedAt: string | null; // ISO string - dates get serialized to strings once they cross into JSON
+  history?: Array<{ id: number; previousDecision: string | null; newDecision: string | null; previousComment: string | null; newComment: string | null; modifiedAt: string; modifiedBy: number | null }>;
 }
 
 export interface CandidateDetail {
-  id: number
-  fullName: string
-  nom: string | null
-  prenom: string | null
-  email: string | null
-  telephone: string | null
-  extraData: Record<string, unknown> | null
-  evaluations: CandidateDetailEvaluation[]
-  createdAt: string
-  finalStatus: string | null
+  eventId: number;
+  id: number;
+  fullName: string;
+  nom: string | null;
+  prenom: string | null;
+  email: string | null;
+  telephone: string | null;
+  extraData: Record<string, unknown> | null;
+  evaluations: CandidateDetailEvaluation[];
+  createdAt: string;
+  finalStatus: string | null;
 }
 
 /**
@@ -28,34 +37,52 @@ export interface CandidateDetail {
  * evaluating. That's why the `include` here is one level deeper than the
  * one in candidates.ts.
  */
-export async function getCandidateDetail(candidateId: number): Promise<CandidateDetail | null> {
-  const candidate = await prisma.candidate.findUnique({
-    where: { id: candidateId },
+export async function getCandidateDetail(
+  candidateId: number,
+): Promise<CandidateDetail | null> {
+  if (!Number.isSafeInteger(candidateId) || candidateId <= 0)
+    throw new HttpError(400, "Identifiant invalide.");
+  const actor = await getActor();
+  const raw = await prisma.candidate.findFirst({
+    where: { id: candidateId, ...candidateScope(actor) },
     include: {
       assignments: {
+        where: actor.isSuperAdmin
+          ? {}
+          : { eventSelector: { userId: actor.id, isActive: true } },
         include: {
-          evaluation: true,
+          evaluation: { include: { history: { orderBy: { modifiedAt: "desc" } } } },
           eventSelector: {
             include: { user: true },
           },
         },
       },
     },
-  })
+  });
 
-  if (!candidate) return null
+  if (!raw) return null;
+  const candidate = filterCandidateFields(
+    raw,
+    await visibleFields(actor, raw.eventId),
+  );
 
-  const evaluations: CandidateDetailEvaluation[] = candidate.assignments.map((a) => ({
-    selectorName: a.eventSelector.user.fullName ?? a.eventSelector.user.email,
-    selectorType: a.eventSelector.selectorType,
-    decision: a.evaluation?.decision ?? null,
-    comment: a.evaluation?.comment ?? null,
-    evaluatedAt: a.evaluation?.evaluatedAt?.toISOString() ?? null,
-  }))
+  const evaluations: CandidateDetailEvaluation[] = candidate.assignments.map(
+    (a) => ({
+      selectorName: a.eventSelector.user.fullName ?? a.eventSelector.user.email,
+      selectorType: a.eventSelector.selectorType,
+      decision: a.evaluation?.decision ?? null,
+      comment: a.evaluation?.comment ?? null,
+      evaluatedAt: a.evaluation?.evaluatedAt?.toISOString() ?? null,
+      history: a.evaluation?.history.map((h) => ({ id: h.id, previousDecision: h.previousDecision, newDecision: h.newDecision, previousComment: h.previousComment, newComment: h.newComment, modifiedAt: h.modifiedAt.toISOString(), modifiedBy: h.modifiedBy })) ?? [],
+    }),
+  );
 
   return {
+    eventId: candidate.eventId,
     id: candidate.id,
-    fullName: [candidate.prenom, candidate.nom].filter(Boolean).join(' ') || '(no name)',
+    fullName:
+      [candidate.prenom, candidate.nom].filter(Boolean).join(" ") ||
+      "(no name)",
     email: candidate.email,
     telephone: candidate.telephone,
     // Prisma's Json fields come back typed as `JsonValue` - this cast just
@@ -67,5 +94,5 @@ export async function getCandidateDetail(candidateId: number): Promise<Candidate
     prenom: candidate.prenom,
     createdAt: candidate.createdAt.toISOString(),
     finalStatus: candidate.finalStatus,
-  }
+  };
 }

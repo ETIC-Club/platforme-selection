@@ -3,15 +3,15 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 64px;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
   background-color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: space-around;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.04);
-  z-index: 1000;
-  padding: 0 12px;
+  z-index: 100;
+  padding: 0 4px;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-sizing: border-box;
 }
@@ -31,7 +31,7 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  color: #9CA3AF;
+  color: var(--text-muted);
   text-decoration: none;
   background: none;
   border: none;
@@ -56,9 +56,9 @@
 
 .navLabel {
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.1px;
+  letter-spacing: 0;
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;

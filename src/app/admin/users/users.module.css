@@ -2,31 +2,6 @@
    GOTHAM FONT
    ========================= */
 
-@font-face {
-  font-family: "Gotham";
-  src: url("/fonts/Gotham-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham";
-  src: url("/fonts/Gotham-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham";
-  src: url("/fonts/Gotham-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-
 /* =========================
    PAGE
    ========================= */
@@ -43,9 +18,8 @@
   overflow-x: hidden;
   overflow-y: auto;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 }
-
 
 /* =========================
    DASHBOARD
@@ -65,7 +39,6 @@
 
   box-sizing: border-box;
 }
-
 
 /* =========================
    SIDEBAR
@@ -90,7 +63,6 @@
 
   box-sizing: border-box;
 }
-
 
 /* =========================
    LOGO
@@ -137,7 +109,6 @@
   white-space: nowrap;
 }
 
-
 /* =========================
    MENU
    ========================= */
@@ -177,10 +148,10 @@
 
   border-radius: 8px;
 
-  color: #85858d;
+  color: var(--text-muted);
 
-  font-family: "Gotham", Arial, sans-serif;
-  font-size: 11px;
+  font-family: var(--font-primary);
+  font-size: 12px;
   font-weight: 500;
 
   text-decoration: none;
@@ -240,7 +211,6 @@
   color: #a0a0a6;
 }
 
-
 /* =========================
    CONTENT
    ========================= */
@@ -262,7 +232,6 @@
 
   padding: 0;
 }
-
 
 /* =========================
    TOP BAR
@@ -286,7 +255,6 @@
 
   box-sizing: border-box;
 }
-
 
 /* =========================
    SEARCH
@@ -327,14 +295,13 @@
 
   color: #44444a;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
   font-size: 13px;
 }
 
 .search input::placeholder {
   color: #a5a5ad;
 }
-
 
 /* =========================
    PROFILE
@@ -421,11 +388,10 @@
 }
 
 .profileInfo span {
-  color: #8e8e96;
+  color: var(--text-muted);
 
   font-size: 8px;
 }
-
 
 /* =========================
    MAIN CONTENT
@@ -452,7 +418,6 @@
   overflow-y: auto;
 }
 
-
 /* =========================
    PAGE HEADER
    ========================= */
@@ -470,7 +435,7 @@
 
   color: #202025;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 28px;
   font-weight: 700;
@@ -478,12 +443,12 @@
   letter-spacing: -0.4px;
 }
 
-
 /* =========================
    ADD USER BUTTON
    ========================= */
 
 .addButton {
+  composes: primary from "../../../components/primaryAction.module.css";
   width: 191px;
   height: 43px;
 
@@ -494,26 +459,14 @@
   gap: 20px;
 
   border: 0;
-  border-radius: 10px;
-
-  background: linear-gradient(
-    135deg,
-    #02a9a2 0%,
-    #1aaf5d 80.57%
-  );
 
   color: #ffffff;
 
-  font-family: "Gotham", Arial, sans-serif;
-
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 
   cursor: pointer;
 
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
 }
 
 .addButton span {
@@ -527,7 +480,6 @@
 .addButton:active {
   transform: scale(0.98);
 }
-
 
 /* =========================
    FILTERS
@@ -546,16 +498,16 @@
   width: 113px;
   height: 40px;
 
-  border: 1px solid #413b89;
+  border: 1px solid #d8e2de;
   border-radius: 20px;
 
   background: #ffffff;
 
-  color: #5d566d;
+  color: #52635c;
 
   padding: 0;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 15px;
   font-weight: 600;
@@ -568,17 +520,17 @@
 }
 
 .filters button:hover {
-  background: #f8f5ff;
+  background: #f2f8f5;
 }
 
 .filters .filterActive {
-  background: #f5f1ff;
+  background: #e8f6f1;
+  border-color: #9dcfc2;
 
-  color: #6651a0;
+  color: #146b5c;
 
   font-weight: 700;
 }
-
 
 /* =========================
    TABLE
@@ -604,7 +556,6 @@
   table-layout: fixed;
 }
 
-
 /* =========================
    TABLE HEADER
    ========================= */
@@ -616,9 +567,9 @@
 
   background: #f3f4f6;
 
-  color: #7e8088;
+  color: var(--text-muted);
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 15px;
   font-weight: 700;
@@ -638,50 +589,11 @@
   border-radius: 0 6px 6px 0;
 }
 
-
 /* =========================
    TABLE COLUMNS
    ========================= */
 
-/*
-  IMPORTANT:
-  There are 6 cells per row:
-  1. Name
-  2. Joined
-  3. Events
-  4. Candidates
-  5. Role
-  6. Actions
-
-  The old CSS only defined 5 columns,
-  which caused the action cell to be pushed
-  outside the table and cropped.
-*/
-
-.tableWrapper th:nth-child(1) {
-  width: 25%;
-}
-
-.tableWrapper th:nth-child(2) {
-  width: 30%;
-}
-
-.tableWrapper th:nth-child(3) {
-  width: 17%;
-}
-
-.tableWrapper th:nth-child(4) {
-  width: 11%;
-}
-
-.tableWrapper th:nth-child(5) {
-  width: 12%;
-}
-
-.tableWrapper th:nth-child(6) {
-  width: 5%;
-}
-
+/* Six columns: name, email, role, event count, candidate count, actions. */
 
 /* =========================
    TABLE CELLS
@@ -696,7 +608,7 @@
 
   color: #4e4e55;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 15px;
   font-weight: 600;
@@ -712,7 +624,6 @@
   border-bottom: 0;
 }
 
-
 /* =========================
    USER ROW
    ========================= */
@@ -725,7 +636,6 @@
     transform 0.2s ease;
 }
 
-
 /* Normal row */
 
 .userRow td {
@@ -736,7 +646,6 @@
     color 0.2s ease;
 }
 
-
 /* Hover:
    transparent version of the site's green */
 
@@ -745,7 +654,6 @@
 
   color: #303036;
 }
-
 
 /* Rounded complete row */
 
@@ -757,7 +665,6 @@
   border-radius: 0 10px 10px 0;
 }
 
-
 /* Small shadow */
 
 .userRow:hover {
@@ -765,13 +672,11 @@
     0 5px 16px rgba(26, 175, 93, 0.10);
 }
 
-
 /* Keep role badge */
 
 .userRow:hover .role {
   color: #333;
 }
-
 
 /* =========================
    ROLE BADGES
@@ -790,9 +695,9 @@
 
   border-radius: 9px;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 
   box-sizing: border-box;
@@ -818,7 +723,6 @@
   color: #7e22ce;
   border: 1px solid rgba(126, 34, 206, 0.2);
 }
-
 
 /* =========================
    ACTION CELL
@@ -850,7 +754,6 @@
   justify-content: center;
 }
 
-
 /* =========================
    THREE DOTS BUTTON
    ========================= */
@@ -872,7 +775,7 @@
 
   color: #1f2937;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 16px;
   font-weight: 900;
@@ -902,7 +805,6 @@
   background: #f3f4f6;
   border-color: #9ca3af;
 }
-
 
 /* =========================
    ACTION MENU
@@ -948,7 +850,7 @@
 
   text-align: left;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 14px;
   font-weight: 600;
@@ -976,7 +878,6 @@
   color: #cc3042;
 }
 
-
 /* =========================
    ACTION MENU ANIMATION
    ========================= */
@@ -999,7 +900,6 @@
   }
 }
 
-
 /* =========================
    PAGINATION
    ========================= */
@@ -1015,9 +915,9 @@
 
   color: #8d8d94;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .pageSize {
@@ -1072,7 +972,7 @@
 
   cursor: pointer;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 13px;
 }
@@ -1086,7 +986,6 @@
 
   cursor: default;
 }
-
 
 /* =========================
    RESPONSIVE
@@ -1114,7 +1013,6 @@
     width: 170px;
   }
 }
-
 
 @media (max-width: 1000px) {
   .dashboard {
@@ -1147,7 +1045,6 @@
   }
 }
 
-
 @media (max-width: 750px) {
   .sidebar {
     width: 170px;
@@ -1170,7 +1067,6 @@
     width: 150px;
   }
 }
-
 
 @media (max-width: 600px) {
   .dashboard {
@@ -1256,7 +1152,6 @@
   vertical-align: middle;
 }
 
-
 /* =========================
    ROLE CELL
    ========================= */
@@ -1277,7 +1172,6 @@
   align-items: center;
   justify-content: flex-start;
 }
-
 
 /* =========================
    ACTION CELL
@@ -1302,7 +1196,6 @@
   align-items: center;
   justify-content: center;
 }
-
 
 /* =========================
    USER DETAILS MODAL
@@ -1329,6 +1222,8 @@
 }
 
 .detailsModal {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   position: relative;
 
   width: 440px;
@@ -1384,7 +1279,7 @@
 
   color: #202025;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
   font-size: 22px;
   font-weight: 700;
@@ -1456,7 +1351,7 @@
 
   color: #8a8a92;
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
 
   text-transform: uppercase;
@@ -1487,6 +1382,7 @@
 }
 
 .detailsEditButton {
+  composes: primary from "../../../components/primaryAction.module.css";
   width: 100%;
   height: 44px;
 
@@ -1497,17 +1393,8 @@
   margin-top: 20px;
 
   border: 0;
-  border-radius: 10px;
-
-  background: linear-gradient(
-    135deg,
-    #02a9a2 0%,
-    #1aaf5d 80.57%
-  );
 
   color: #ffffff;
-
-  font-family: "Gotham", Arial, sans-serif;
 
   font-size: 13px;
   font-weight: 700;
@@ -1515,9 +1402,6 @@
   cursor: pointer;
   box-sizing: border-box;
 
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
 }
 
 .detailsEditButton:hover {
@@ -1539,9 +1423,9 @@
 
   color: #dc2626;
 
-  font-family: "Gotham", Arial, sans-serif;
+  font-family: var(--font-primary);
 
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 
   cursor: pointer;
@@ -1558,7 +1442,6 @@
 .detailsDeleteButton:active {
   transform: scale(0.98);
 }
-
 
 /* =========================
    DETAILS ANIMATIONS
@@ -1585,7 +1468,6 @@
     transform: translateY(0) scale(1);
   }
 }
-
 
 /* =========================
    DETAILS RESPONSIVE
@@ -1657,7 +1539,7 @@
 
   .mobileUserEmail {
     font-size: 12px;
-    color: #7e8088;
+    color: var(--text-muted);
     word-break: break-all;
   }
 
@@ -1678,7 +1560,7 @@
   }
 
   .mobileUserMetaPill {
-    font-size: 11px;
+    font-size: 12px;
     color: #55555c;
     background: #f4f5f7;
     padding: 5px 10px;
@@ -1689,14 +1571,14 @@
   }
 
   .mobileUserMetaPill strong {
-    color: var(--color-primary-teal, #02a9a2);
+    color: var(--color-text-teal);
     font-weight: 700;
   }
 
   .mobileNoUsers {
     padding: 30px;
     text-align: center;
-    color: #8e8e96;
+    color: var(--text-muted);
     font-size: 14px;
   }
 
@@ -1714,3 +1596,36 @@
     padding: 18px 14px;
   }
 }
+
+@media(max-width: 600px) {
+  .pageHeader { flex-wrap: wrap; gap: 16px; }
+  .pageHeader h1 { font-size: 23px; letter-spacing: -.6px; }
+  .addButton { width: auto; min-width: 124px; min-height: 44px; padding: 10px 16px; gap: 8px; font-size: 12px; flex-shrink: 0; }
+  .filters { gap: 8px; margin-bottom: 20px; }
+  .filters button { width: auto; min-height: 38px; padding: 0 13px; }
+  .mobileUserCardHeader { flex-wrap: wrap; }
+  .mobileUserCardInfo { flex-basis: 160px; }
+}
+
+/* Table content stays inside its column; narrow screens scroll the table. */
+.tableWrapper table { min-width: 840px; }
+.tableWrapper thead th { position: relative; height: auto; padding: 16px 14px; white-space: normal; overflow-wrap: normal; font-size: 11px; line-height: 1.5; letter-spacing: .2px; text-transform: uppercase; }
+.tableWrapper tbody tr.userRow > td { height: auto; padding: 16px 14px; font-size: 13px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+.tableWrapper tbody tr.userRow > td:first-child { font-weight: 600; }
+.tableWrapper .roleWrapper { height: auto; min-height: 32px; }
+.tableWrapper td.actionCell { width: auto !important; }
+.actionMenu { width: 180px; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.loadError { padding: 14px; color: #a12436; background: #fff0f2; border-radius: 10px; margin-bottom: 16px; }
+
+.tableWrapper th:nth-child(1) { width: 23%; }
+.tableWrapper th:nth-child(2) { width: 27%; }
+.tableWrapper th:nth-child(3) { width: 18%; }
+.tableWrapper th:nth-child(4), .tableWrapper th:nth-child(5) { width: 13%; }
+.tableWrapper th:nth-child(6) { width: 6%; }
+
+.tableWrapper th:last-child, .tableWrapper td:last-child { position: sticky; right: 0; z-index: 2; box-shadow: -6px 0 10px #24342c06; }
+.tableWrapper thead th:last-child { background: #f3f4f6; }
+.tableWrapper tbody td:last-child { background: #f7f7f7; }
+
+@media(max-width: 767px) { .mobileUsersList .moreButton, .pageNavigation button { min-width: 44px; min-height: 44px; } }

@@ -5,14 +5,12 @@
   min-height: 100vh;
 
   overflow: hidden;
-  
+
   background: #ffffff;
   display:flex;
   align-items: center;
   justify-content: center;
 }
-
-
 
 .backgroundCircle {
   position: absolute;
@@ -32,13 +30,9 @@
   z-index: 0;
 }
 
-
-
 .loginContent {
- 
 
   z-index: 10;
-
 
   /* transform: translateX(-50%); */
 
@@ -51,8 +45,6 @@
   text-align: center;
 }
 
-
-
 .logo {
   width: 128px;
   height: auto;
@@ -63,8 +55,6 @@
   margin-bottom: 14px;
 }
 
-
-
 .title {
   margin: 0;
 
@@ -74,8 +64,6 @@
 
   line-height: 1;
 }
-
-
 
 .welcome {
   font-family: var(--font-primary, Arial, sans-serif);
@@ -191,7 +179,6 @@
   }
 }
 
-
 .hint {
   width: 554px;
 
@@ -207,8 +194,6 @@
   text-align: center;
 }
 
-
-
 .flipCard {
   position: absolute;
 
@@ -222,8 +207,6 @@
 
   object-fit: contain;
 }
-
-
 
 .makeDecision {
   position: absolute;
@@ -239,8 +222,6 @@
   object-fit: contain;
 }
 
-
-
 .vector39 {
   position: absolute;
 
@@ -254,8 +235,6 @@
 
   transform: rotate(-8deg);
 }
-
-
 
 .layer25 {
   position: absolute;
@@ -271,8 +250,6 @@
   object-fit: contain;
 }
 
-
-
 .group90 {
   position: absolute;
 
@@ -286,12 +263,6 @@
 
   object-fit: contain;
 }
-
-
-
-
-
-
 
 @media (max-width: 1000px) {
 
@@ -328,8 +299,6 @@
     left: 152px;
   }
 
-  
-
   .googleWrapper {
     width: 400px;
     height: 76px;
@@ -349,7 +318,6 @@
     font-size: 14px;
   }
 }
-
 
 @media (max-width: 700px) {
 
@@ -407,7 +375,6 @@
     font-size: 9px;
   }
 
-
   .googleWrapper {
     width: 320px;
     height: 64px;
@@ -424,7 +391,6 @@
   }
 }
 
-
 @media (max-width: 450px) {
   .group90 {
         width: 270px;
@@ -440,7 +406,7 @@
     width: 500px;
     height: 500px;
   }
-  
+
   .flipCard {
     width: 90px;
   }
@@ -459,7 +425,6 @@
     width: 220px;
     right: -60px;
   }
-
 
   .googleWrapper {
     width: 90%;
@@ -482,4 +447,24 @@
     width: 85%;
     font-size: 11px;
   }
+}
+
+.unavailable { cursor: not-allowed; }
+.unavailable .customGoogleButton { box-shadow: none; background: #f5f7f6; color: #68746f; }
+.loginStatus { margin: 14px 0 0; max-width: 400px; font-size: 12px; line-height: 1.6; color: #7a4a16; }
+
+@media(max-width: 450px) {
+  .page { min-height: 100svh; padding: 32px 16px; }
+  .loginContent { position: relative; width: 100%; top: auto; }
+  .logo { width: 112px; margin-bottom: 6px; }
+  .welcome { margin-top: 20px; font-size: 20px; }
+  .platformSelection { font-size: clamp(28px, 9vw, 36px); }
+  .googleWrapper { width: 100%; margin-top: 20px; }
+  .hint { width: 100%; font-size: 12px; line-height: 1.6; }
+  .loginStatus { max-width: 100%; }
+  .group90 { opacity: .08; }
+  .layer25 { opacity: .18; }
+}
+@media(max-width: 360px) {
+  .flipCard, .makeDecision, .vector39 { display: none; }
 }

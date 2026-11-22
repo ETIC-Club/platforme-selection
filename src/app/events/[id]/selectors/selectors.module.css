@@ -191,7 +191,7 @@
 }
 
 .separator {
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
   margin: 0 1px;
@@ -299,7 +299,7 @@
 
 .emptySubtitle {
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 /* Toast Notifications */

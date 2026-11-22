@@ -1,0 +1,21 @@
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: var(--action-gradient);
+  color: var(--color-white);
+  border: 1px solid transparent;
+  border-radius: var(--action-radius);
+  box-shadow: var(--action-shadow);
+  font-family: var(--font-primary);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: box-shadow .18s ease, filter .18s ease, transform .18s ease;
+}
+.primary:hover:not(:disabled) { filter: brightness(.97); box-shadow: var(--action-shadow-hover); }
+.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.primary:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }

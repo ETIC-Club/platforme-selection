@@ -20,8 +20,18 @@
   --gradient-4: linear-gradient(135deg, #02A9A2 0%, #00DABF 100%);
   --gradient-5: linear-gradient(135deg, #02A9A2 0%, #1AAF5D 100%);
 
-  --font-primary: 'Gotham', system-ui, -apple-system, sans-serif;
+  --font-primary: var(--font-montserrat), sans-serif;
   --font-secondary: 'Humming', cursive, sans-serif;
+
+  --action-gradient: linear-gradient(110deg, #02a9a2 0%, #16b364 100%);
+  --action-radius: 13px;
+  --action-shadow: 0 6px 16px rgba(2, 169, 162, .19);
+  --action-shadow-hover: 0 8px 20px rgba(2, 169, 162, .26);
+  --surface-border: #e5eae9;
+  --surface-radius: 18px;
+  --text-muted: #65716f;
+  --color-text-teal: #087f78;
+  --color-text-green: #146b4d;
 
   --background: var(--color-secondary-beige);
   --foreground: var(--color-secondary-black);
@@ -148,4 +158,20 @@ a {
 
 .font-secondary {
   font-family: var(--font-secondary);
+}
+
+button, input, select, textarea { font-family: var(--font-primary); }
+button, input, select, textarea { font-size: inherit; }
+button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+:root :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #087f78 !important;
+  outline-offset: 3px;
+}
+button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+@media(max-width: 767px) {
+  :root :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
 }

@@ -16,12 +16,12 @@ interface CandidaturesPageProps {
 
 export default function CandidaturesPage({ params }: CandidaturesPageProps) {
   const resolvedParams = use(params);
-  const eventId = parseInt(resolvedParams.id, 10) || 1;
+  const eventId = Number(resolvedParams.id);
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 
   const [candidates, setCandidates] = useState<CandidateDetail[]>([]);
-  const [eventName, setEventName] = useState<string>(`Event #${eventId}`);
+  const [eventName, setEventName] = useState<string>(`Événement #${eventId}`);
 
   useEffect(() => {
     let isMounted = true;
@@ -47,7 +47,7 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
   }, [eventId]);
 
   return (
-    <DashboardLayout eventContext={{ id: eventId, name: eventName }}>
+    <DashboardLayout hideSearch={!isAdmin} selectionMode={!isAdmin} eventContext={{ id: eventId, name: eventName }}>
       {({ searchQuery, role }) => {
         // ADMIN VIEW - Strict preservation of the admin candidate table
         if (role === "SUPER_ADMIN" || isAdmin) {
@@ -55,7 +55,13 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
             <div className={styles.mainCard}>
               <div className={styles.mainHeader}>
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                    }}
+                  >
                     <Link
                       href={`/events/${eventId}`}
                       className={styles.backLink}
@@ -66,10 +72,16 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
                     </Link>
                   </div>
                   <h1 className={styles.pageTitle} style={{ marginTop: "6px" }}>
-                    Candidatures (Event #{eventId})
+                    Candidatures (Événement #{eventId})
                   </h1>
-                  <p style={{ fontSize: "13px", color: "#6B7280", marginTop: "2px" }}>
-                    Consultez les stories des candidats et soumettez vos évaluations.
+                  <p
+                    style={{
+                      fontSize: "13px",
+                      color: "#6B7280",
+                      marginTop: "2px",
+                    }}
+                  >
+                    Consultez les candidatures et gérez les décisions finales.
                   </p>
                 </div>
               </div>
@@ -97,14 +109,6 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
             eventId={eventId}
             eventName={eventName}
             initialCandidates={candidates}
-            onEvaluationSuccess={() => {
-              fetch(`/api/events/${eventId}/candidates`)
-                .then((r) => r.json())
-                .then((d) => {
-                  if (d.candidates) setCandidates(d.candidates);
-                })
-                .catch(() => {});
-            }}
           />
         );
       }}

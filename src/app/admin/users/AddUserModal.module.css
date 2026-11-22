@@ -13,6 +13,8 @@
 }
 
 .modal {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   position: relative;
 
   width: min(620px, 100%);
@@ -124,7 +126,7 @@
 .inputWithIcon span {
   margin-right: 9px;
 
-  color: #8e8e96;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -154,18 +156,16 @@
 }
 
 .submitButton {
+  composes: primary from "../../../components/primaryAction.module.css";
   width: 100%;
   height: 46px;
 
   margin-top: 8px;
 
   border: 0;
-  border-radius: 7px;
 
-  background: #0bb29e;
   color: #ffffff;
 
-  font-family: inherit;
   font-size: 13px;
   font-weight: 700;
 
@@ -173,7 +173,7 @@
 }
 
 .submitButton:hover {
-  background: #09a28f;
+  background: var(--action-gradient);
 }
 
 @media (max-width: 600px) {
@@ -189,7 +189,6 @@
     font-size: 21px;
   }
 }
-
 
 .overlayOpen {
   animation: overlayIn 250ms ease forwards;
@@ -338,3 +337,5 @@
 .customSelectOption:hover {
   background: #f4f4f5;
 }
+
+.errorMessage { color: #a12436; background: #fff0f2; padding: 12px; border-radius: 9px; font-size: 13px; line-height: 1.6; }

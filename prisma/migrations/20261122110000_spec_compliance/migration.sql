@@ -1,0 +1,10 @@
+ALTER TABLE events ADD COLUMN archived_at TIMESTAMP(3);
+CREATE TABLE import_batches (
+ id TEXT PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+ filename TEXT NOT NULL, imported_by INTEGER, imported_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ columns JSONB NOT NULL
+);
+ALTER TABLE candidates ADD COLUMN import_id TEXT REFERENCES import_batches(id) ON DELETE SET NULL,
+ ADD COLUMN source_row_number INTEGER;
+ALTER TABLE exports ADD COLUMN spreadsheet_id TEXT, ADD COLUMN sheet_id INTEGER,
+ ADD COLUMN destination TEXT NOT NULL DEFAULT 'csv', ADD COLUMN status TEXT NOT NULL DEFAULT 'completed', ADD COLUMN error TEXT;

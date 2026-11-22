@@ -1,0 +1,29 @@
+.header h1 { font-size: 28px; letter-spacing: -.7px; line-height: 1.25; }
+.searchBar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 20px; background: var(--color-white); border: 1px solid var(--surface-border); border-radius: var(--surface-radius); }
+.searchField { display: flex; flex-direction: column; gap: 9px; flex: 1; min-width: min(100%, 280px); font-size: 12px; font-weight: 600; color: #485a55; }
+.inputWrap { display: flex; align-items: center; gap: 10px; border: 1px solid #d6dfdc; border-radius: 11px; background: #fbfcfc; padding: 0 14px; height: 46px; }
+.inputWrap:focus-within { border-color: #087f78; box-shadow: 0 0 0 3px #02a9a215; }
+.inputWrap svg { flex-shrink: 0; color: #7d8a85; }
+.inputWrap input { width: 100%; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 400; color: #24323c; }
+.inputWrap input::placeholder { color: #7d8a85; opacity: 1; }
+.searchBar button { min-height: 46px; }
+.tableHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.tableHeading h2 { margin: 0; }
+.tableHeading span { font-size: 12px; color: var(--text-muted); }
+.tableScroll { overflow: auto; max-height: 58dvh; scrollbar-gutter: stable; }
+.tableScroll td { max-width: 320px; min-width: 130px; white-space: normal; overflow-wrap: anywhere; line-height: 1.65; vertical-align: top; }
+.tableScroll td:first-child { min-width: 160px; font-variant-numeric: tabular-nums; }
+.tableScroll tbody tr:hover { background: #f8fbfa; }
+.tableScroll .empty { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+.loadMore { align-self: flex-start; }
+@media(max-width: 600px) {
+  .header h1 { font-size: 23px; }
+  .searchBar { padding: 16px; align-items: stretch; }
+  .searchField, .searchBar button { width: 100%; }
+  .inputWrap input { font-size: 16px; }
+  .loadMore { align-self: stretch; }
+}
+
+.actorRole { display: block; margin-top: 3px; font-size: 11px; color: var(--text-muted); }
+.actionBadge { display: inline-block; padding: 5px 8px; font-size: 11px; line-height: 1.5; font-weight: 600; border-radius: 7px; background: #edf7f4; color: #176358; overflow-wrap: normal; }
+.tableScroll strong { font-weight: 600; }

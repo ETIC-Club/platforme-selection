@@ -53,7 +53,7 @@
   font-weight: 500;
   font-size: 11px;
   letter-spacing: 1px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   padding: 0 26px 12px 26px;
   text-transform: uppercase;
 }
@@ -63,7 +63,7 @@
   font-weight: 500;
   font-size: 11px;
   letter-spacing: 1px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   padding: 24px 26px 12px 26px;
   text-transform: uppercase;
 }
@@ -112,7 +112,7 @@
 }
 
 .activeIcon {
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 /* Submenu Styles */
@@ -140,7 +140,7 @@
 }
 
 .subMenuItem:hover {
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 .subMenuItem:hover .subMenuDot {
@@ -315,7 +315,7 @@
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 13px;
   font-weight: 700;
-  color: var(--color-primary-teal, #009688);
+  color: var(--color-text-teal);
   text-decoration: none;
   box-shadow: 0 2px 6px rgba(0, 150, 136, 0.12);
   transition: all 0.2s ease;
@@ -351,7 +351,7 @@
 }
 
 .mobileSearchInput::placeholder {
-  color: #9CA3AF;
+  color: var(--text-muted);
 }
 
 .mobileFilterIcon {
@@ -374,7 +374,7 @@
 }
 
 .searchIcon {
-  color: #9CA3AF;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -393,6 +393,7 @@
 }
 
 .topbarActions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -414,7 +415,7 @@
 
 .iconButton:hover {
   background-color: #F0F4F4;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 .profileSection {
@@ -466,7 +467,7 @@
 .profileRoleBadge {
   font-size: 10px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 .roleSelector {
@@ -490,7 +491,7 @@
   font-family: var(--font-primary);
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   cursor: pointer;
 }
 
@@ -524,20 +525,20 @@
 }
 
 .addEventBtn {
+  composes: primary from "./primaryAction.module.css";
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--gradient-5);
+
   color: #FFFFFF;
   border: none;
-  border-radius: 10px;
+
   padding: 12px 22px;
-  font-family: var(--font-primary);
+
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 4px 12px rgba(2, 169, 162, 0.25);
+
 }
 
 .addEventBtn:hover {
@@ -617,7 +618,7 @@
 .eventQuota {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 /* Card Progress Section */
@@ -643,7 +644,7 @@
 
 .remainingCount {
   font-weight: 500;
-  color: #9CA3AF;
+  color: var(--text-muted);
 }
 
 .progressBarTrack {
@@ -665,7 +666,7 @@
 .percentageLabel {
   font-size: 12px;
   font-weight: 700;
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
   text-align: right;
 }
 
@@ -690,17 +691,18 @@
 }
 
 .arrowButton {
+  composes: primary from "./primaryAction.module.css";
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--gradient-5);
+
   display: flex;
   align-items: center;
   justify-content: center;
   color: #FFFFFF;
   border: none;
   cursor: pointer;
-  transition: transform 0.15s ease;
+
+  border-radius: 50%;
 }
 
 .arrowButton:hover {
@@ -722,7 +724,7 @@
   font-family: var(--font-primary);
   font-size: 12px;
   font-weight: 700;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   text-decoration: none;
   transition: opacity 0.15s ease;
 }
@@ -803,7 +805,7 @@
 .statProgress {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 /* Inside Event Filter Pills */
@@ -842,7 +844,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .candidatureCard {
@@ -861,7 +863,6 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
   transform: translateY(-1px);
 }
-
 
 .candProfile {
   display: flex;
@@ -896,7 +897,7 @@
 
 .candEmail {
   font-size: 12px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .candTag {
@@ -908,7 +909,7 @@
 .candComments {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   background-color: rgba(2, 169, 162, 0.08);
   padding: 4px 10px;
   border-radius: 6px;
@@ -938,7 +939,7 @@
 }
 
 .statusTermine {
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
   background-color: rgba(26, 175, 93, 0.1);
   padding: 4px 10px;
   border-radius: 6px;
@@ -947,20 +948,21 @@
 }
 
 .viewStoryBtn {
+  composes: primary from "./primaryAction.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: var(--gradient-5);
+
   color: #FFFFFF;
   border: none;
-  border-radius: 8px;
+
   padding: 8px 14px;
-  font-family: var(--font-primary);
+
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+
   white-space: nowrap;
 }
 
@@ -971,7 +973,7 @@
 
 .statusBadgeAccepte {
   background-color: rgba(26, 175, 93, 0.12);
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
   border: 1px solid rgba(26, 175, 93, 0.25);
   padding: 4px 10px;
   border-radius: 6px;
@@ -985,7 +987,7 @@
 
 .statusBadgeRefuse {
   background-color: rgba(193, 51, 63, 0.12);
-  color: var(--color-primary-burgundy);
+  color: var(--color-primary-red);
   border: 1px solid rgba(193, 51, 63, 0.25);
   padding: 4px 10px;
   border-radius: 6px;
@@ -1041,7 +1043,7 @@
 
 .typeBadgeTech {
   background-color: rgba(2, 169, 162, 0.12);
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 11px;
@@ -1059,7 +1061,7 @@
 
 .logBadgeCreate {
   background-color: rgba(2, 169, 162, 0.12);
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 .logBadgeAssign {
@@ -1622,3 +1624,37 @@
     grid-template-columns: 1fr;
   }
 }
+.appChrome { display: contents; }
+@media (max-width: 767px) {
+  .mobileFocus .appChrome { display: none; }
+  .mobileFocus.dashboardWrapper {
+    padding: 0;
+    gap: 0;
+    height: 100dvh;
+    min-height: 0;
+    max-height: 100dvh;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .mobileFocus .contentWrapper {
+    gap: 0;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .mobileFocus .mainContainer {
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+button.navItem { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; font-size: 13px; }
+button.navItemActive { background: rgba(2, 169, 162, .06); }

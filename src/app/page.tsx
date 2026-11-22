@@ -55,7 +55,7 @@ export default function OutsideAnEventPage() {
         return (
           <div className={styles.mainCard}>
             <div className={styles.mainHeader}>
-              <h1 className={styles.pageTitle}>NEXT EVENTS</h1>
+              <h1 className={styles.pageTitle}>ÉVÉNEMENTS</h1>
 
               {isAdmin && (
                 <button
@@ -65,7 +65,7 @@ export default function OutsideAnEventPage() {
                   aria-label="Créer un nouvel événement"
                 >
                   <PlusIcon />
-                  <span>ADD EVENT</span>
+                  <span>AJOUTER UN ÉVÉNEMENT</span>
                 </button>
               )}
             </div>
@@ -106,7 +106,7 @@ export default function OutsideAnEventPage() {
                 <p style={{ color: "#9CA3AF", fontSize: "13px", marginTop: "6px" }}>
                   {searchQuery
                     ? "Essayez un autre mot-clé dans la barre de recherche."
-                    : "Exécutez 'npm run db:seed' dans votre terminal pour insérer vos événements et candidatures."}
+                    : "Créez un événement pour commencer, ou contactez un administrateur pour obtenir une affectation."}
                 </p>
               </div>
             ) : (

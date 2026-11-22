@@ -1,5 +1,7 @@
 "use client";
 
+import { Dialog } from "@/components/Dialog";
+
 import { useEffect, useState } from "react";
 import styles from "./AddUserModal.module.css";
 
@@ -16,35 +18,17 @@ type Event = {
 
 const roles = ["Admin", "Sélecteur RH", "Sélecteur Dev"];
 
-export default function AddUserModal({
-  isOpen,
-  onClose,
-  onUserAdded,
-}: AddUserModalProps) {
-  const [shouldRender, setShouldRender] = useState(false);
-
+function AddUserModalForm({ isOpen, onClose, onUserAdded }: AddUserModalProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
   const [event, setEvent] = useState("");
 
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
-  const [eventDropdownOpen, setEventDropdownOpen] = useState(false);
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-    } else {
-      const timer = setTimeout(() => {
-        setShouldRender(false);
-      }, 250);
-
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -55,12 +39,12 @@ export default function AddUserModal({
 
         const response = await fetch("/api/events");
 
-if (!response.ok) {
-  throw new Error("Unable to load events.");
-}
+        if (!response.ok) {
+          throw new Error("Unable to load events.");
+        }
 
-const data = await response.json();
-setEvents(data.events);
+        const data = await response.json();
+        setEvents(data.events);
       } catch (error) {
         console.error("Error loading events:", error);
         setEvents([]);
@@ -72,37 +56,35 @@ setEvents(data.events);
     loadEvents();
   }, [isOpen]);
 
-  if (!shouldRender && !isOpen) {
+  if (!isOpen) {
     return null;
   }
 
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError("");
 
     if (!firstName.trim()) {
-      alert("Veuillez entrer le prénom.");
+      setError("Veuillez entrer le prénom.");
       return;
     }
 
     if (!lastName.trim()) {
-      alert("Veuillez entrer le nom.");
+      setError("Veuillez entrer le nom.");
       return;
     }
 
     if (!email.trim()) {
-      alert("Veuillez entrer l'adresse e-mail.");
+      setError("Veuillez entrer l'adresse e-mail.");
       return;
     }
 
     if (!role) {
-      alert("Veuillez sélectionner un rôle.");
+      setError("Veuillez sélectionner un rôle.");
       return;
     }
 
-
-
+    setPending(true);
     try {
       const response = await fetch("/api/users", {
         method: "POST",
@@ -121,7 +103,7 @@ setEvents(data.events);
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "Impossible d'ajouter l'utilisateur.");
+        setError(data.error || "Impossible d'ajouter l'utilisateur.");
         return;
       }
 
@@ -135,12 +117,12 @@ setEvents(data.events);
 
       onClose();
     } catch {
-      alert("Une erreur est survenue lors de l'ajout de l'utilisateur.");
-    }
+      setError("Une erreur est survenue lors de l'ajout de l'utilisateur.");
+    } finally { setPending(false); }
   };
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={pending} aria-label="Ajouter un utilisateur"
       className={`${styles.overlay} ${
         isOpen ? styles.overlayOpen : styles.overlayClosing
       }`}
@@ -156,6 +138,7 @@ setEvents(data.events);
           type="button"
           className={styles.closeButton}
           onClick={onClose}
+          disabled={pending}
           aria-label="Fermer"
         >
           ×
@@ -168,7 +151,7 @@ setEvents(data.events);
             <div className={styles.field}>
               <label htmlFor="firstName">Prénom</label>
 
-              <input
+              <input required disabled={pending}
                 id="firstName"
                 type="text"
                 placeholder="Entrez votre prénom"
@@ -180,7 +163,7 @@ setEvents(data.events);
             <div className={styles.field}>
               <label htmlFor="lastName">Nom</label>
 
-              <input
+              <input required disabled={pending}
                 id="lastName"
                 type="text"
                 placeholder="Entrez le nom"
@@ -196,7 +179,7 @@ setEvents(data.events);
             <div className={styles.inputWithIcon}>
               <span>✉</span>
 
-              <input
+              <input required disabled={pending}
                 id="email"
                 type="email"
                 placeholder="nom@exemple.com"
@@ -207,116 +190,30 @@ setEvents(data.events);
           </div>
 
           <div className={styles.field}>
-  <label htmlFor="role">Role</label>
+            <label htmlFor="role">Rôle</label>
+            <select id="role" value={role} disabled={pending} required onChange={(e) => { setRole(e.target.value); if (e.target.value === "Admin") setEvent(""); }}>
+              <option value="" disabled>Sélectionnez un rôle</option>
+              {roles.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
 
-  <div className={styles.customSelect}>
-    <button
-      type="button"
-      className={styles.customSelectButton}
-      onClick={() =>
-        setRoleDropdownOpen((prev) => !prev)
-      }
-      aria-expanded={roleDropdownOpen}
-    >
-      <span>
-        {role || "Sélectionnez son role"}
-      </span>
+          {(role === "Sélecteur RH" || role === "Sélecteur Dev") && <div className={styles.field}>
+            <label htmlFor="event">Événement du sélecteur (optionnel)</label>
+            <select id="event" value={event} disabled={pending || eventsLoading} onChange={(e) => setEvent(e.target.value)}>
+              <option value="">{eventsLoading ? "Chargement…" : "Aucun événement"}</option>
+              {events.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+            </select>
+          </div>}
+          {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
 
-      <span className={styles.customSelectArrow}>
-        ▼
-      </span>
-    </button>
-
-    {roleDropdownOpen && (
-      <div className={styles.customSelectOptions}>
-        {roles.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={styles.customSelectOption}
-            onClick={() => {
-              setRole(item);
-              setRoleDropdownOpen(false);
-
-              if (
-                item === "Admin" ||
-                item === "DEV" ||
-                item === ""
-              ) {
-                setEvent("");
-                setEventDropdownOpen(false);
-              }
-            }}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-    )}
-  </div>
-</div>
-
-          {(role === "Sélecteur RH" || role === "Sélecteur Dev" || role === "Selector RH" || role === "Selector Technique") && (
-            <div className={styles.field}>
-              <label htmlFor="event">
-                Choisissez l’événement du sélecteur (optionnel)
-              </label>
-
-              <div className={styles.customSelect}>
-                <button
-                  type="button"
-                  className={styles.customSelectButton}
-                  onClick={() => setEventDropdownOpen((prev) => !prev)}
-                >
-                  <span>
-                    {eventsLoading
-                      ? "Chargement des événements..."
-                      : event || "Aucun événement (optionnel)"}
-                  </span>
-
-                  <span className={styles.customSelectArrow}>▼</span>
-                </button>
-
-                {eventDropdownOpen && (
-        <div className={styles.customSelectOptions}>
-          <button
-            type="button"
-            className={styles.customSelectOption}
-            onClick={() => {
-              setEvent("");
-              setEventDropdownOpen(false);
-            }}
-          >
-            Aucun événement (optionnel)
-          </button>
-          {events.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={styles.customSelectOption}
-              onClick={() => {
-                setEvent(item.name);
-                setEventDropdownOpen(false);
-              }}
-              title={item.name}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
-      )}
-  </div>
-</div>
-)}
-
-          <button
-            type="submit"
-            className={styles.submitButton}
-          >
-            ajouter l&apos;utilisateur
+          <button type="submit" disabled={pending} className={styles.submitButton}>
+            {pending ? "Enregistrement…" : "Ajouter l’utilisateur"}
           </button>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
+}
+export default function AddUserModal(props: AddUserModalProps) {
+  return props.isOpen ? <AddUserModalForm {...props} /> : null;
 }

@@ -11,7 +11,6 @@ import {
   LogsIcon,
   LogoutIcon,
   ArrowLeftIcon,
-  ClipboardIcon,
   FolderIcon,
   UserSingleIcon,
   LockIcon,
@@ -39,28 +38,29 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
   // Navigation items when outside an event
   const globalNavItems = [
     {
-      name: "EVENTS",
+      name: "ÉVÉNEMENTS",
       href: "/",
       icon: CalendarIcon,
       active: pathname === "/",
       rolesAllowed: "all" as const,
     },
     {
-      name: "USERS",
+      name: "UTILISATEURS",
       href: "/users",
       icon: UsersIcon,
-      active: pathname.startsWith("/users") || pathname.startsWith("/selectors"),
+      active:
+        pathname.startsWith("/users") || pathname.startsWith("/selectors"),
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: "HISTORY",
+      name: "HISTORIQUE",
       href: "/history",
       icon: HistoryIcon,
       active: pathname === "/history",
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: "LOGS",
+      name: "JOURNAL",
       href: "/logs",
       icon: LogsIcon,
       active: pathname === "/logs",
@@ -72,31 +72,44 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
   const eventId = eventContext?.id ?? 1;
   const eventNavItems = [
     {
-      name: "Dashboard",
+      name: "Tableau de bord",
       href: `/events/${eventId}`,
       icon: FolderIcon,
       active: pathname === `/events/${eventId}`,
       rolesAllowed: "all" as const,
     },
     {
-      name: "Sélecteur",
+      name: "Sélecteurs",
       href: `/events/${eventId}/selectors`,
       icon: UsersIcon,
       active: pathname === `/events/${eventId}/selectors`,
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: isSuperAdmin ? "Candidature" : "Mes candidatures",
+      name: isSuperAdmin ? "Candidatures" : "Mes candidatures",
       href: `/events/${eventId}/candidatures`,
       icon: UserSingleIcon,
       active: pathname.includes(`/events/${eventId}/candidatures`),
       rolesAllowed: "all" as const,
-      subItems: isSuperAdmin ? [
-        { name: "To be reviewed", href: `/events/${eventId}/candidatures/to-review` },
-        { name: "Decision status", href: `/events/${eventId}/candidatures/decisions` },
-      ] : []
+      subItems: isSuperAdmin
+        ? [
+            {
+              name: "À traiter",
+              href: `/events/${eventId}/candidatures/to-review`,
+            },
+            {
+              name: "Décisions finales",
+              href: `/events/${eventId}/candidatures/decisions`,
+            },
+          ]
+        : [],
     },
   ];
+
+  if (!isSuperAdmin) {
+    globalNavItems.push({ name: "Mes évaluations", href: "/my-evaluations", icon: HistoryIcon, active: pathname === "/my-evaluations", rolesAllowed: "all" });
+    eventNavItems.push({ name: "Mes évaluations", href: `/events/${eventId}/evaluations`, icon: HistoryIcon, active: pathname.endsWith("/evaluations"), rolesAllowed: "all" });
+  }
 
   const currentNavItems = eventContext ? eventNavItems : globalNavItems;
 
@@ -121,7 +134,7 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
           <div className={styles.eventContextSection}>
             <Link href="/" className={styles.backLink}>
               <ArrowLeftIcon />
-              <span>Back to all events</span>
+              <span>Tous les événements</span>
             </Link>
             <h2 className={styles.eventContextTitle}>{eventContext.name}</h2>
           </div>
@@ -140,33 +153,54 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
               }
 
               const Icon = item.icon;
-              const itemWithSub = item as any;
-              const hasSubItems = itemWithSub.subItems && itemWithSub.subItems.length > 0;
-              
+              const itemWithSub = item as typeof item & {
+                subItems?: Array<{ name: string; href: string }>;
+              };
+              const hasSubItems =
+                itemWithSub.subItems && itemWithSub.subItems.length > 0;
+
               if (hasSubItems) {
                 return (
                   <li key={item.name}>
-                    <div
+                    <button type="button" aria-expanded={isCandidatureOpen}
                       className={`${styles.navItem} ${item.active ? styles.navItemActive : ""}`}
                       onClick={() => setIsCandidatureOpen(!isCandidatureOpen)}
                       style={{ cursor: "pointer" }}
                     >
-                      {item.active && <span className={styles.activeIndicator} />}
+                      {item.active && (
+                        <span className={styles.activeIndicator} />
+                      )}
                       <Icon className={item.active ? styles.activeIcon : ""} />
                       <span>{item.name}</span>
-                      <span style={{ marginLeft: "auto", transform: isCandidatureOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', fontSize: '10px', color: item.active ? 'var(--color-primary-teal)' : 'inherit' }}>▼</span>
-                    </div>
+                      <span
+                        style={{
+                          marginLeft: "auto",
+                          transform: isCandidatureOpen
+                            ? "rotate(180deg)"
+                            : "none",
+                          transition: "transform 0.2s",
+                          fontSize: "10px",
+                          color: item.active
+                            ? "var(--color-primary-teal)"
+                            : "inherit",
+                        }}
+                      >
+                        ▼
+                      </span>
+                    </button>
                     {isCandidatureOpen && (
                       <div className={styles.subMenuContainer}>
-                        {itemWithSub.subItems?.map((sub: any) => {
+                        {itemWithSub.subItems?.map((sub) => {
                           const isSubActive = pathname === sub.href;
                           return (
-                            <Link 
+                            <Link
                               key={sub.name}
-                              href={sub.href} 
+                              href={sub.href}
                               className={`${styles.subMenuItem} ${isSubActive ? styles.subMenuItemActive : ""}`}
                             >
-                              <div className={`${styles.subMenuDot} ${isSubActive ? styles.subMenuDotActive : ""}`} />
+                              <div
+                                className={`${styles.subMenuDot} ${isSubActive ? styles.subMenuDotActive : ""}`}
+                              />
                               <span>{sub.name}</span>
                             </Link>
                           );
@@ -218,7 +252,7 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
               }}
             >
               <LogoutIcon style={{ color: "#C1333F" }} />
-              <span style={{ color: "#C1333F", fontWeight: 700 }}>LOGOUT</span>
+              <span style={{ color: "#C1333F", fontWeight: 700 }}>DÉCONNEXION</span>
             </button>
           </li>
 
@@ -241,7 +275,9 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
                 }}
               >
                 <LockIcon style={{ color: "#D97706" }} />
-                <span style={{ color: "#D97706", fontWeight: 700 }}>CLOSE EVENT</span>
+                <span style={{ color: "#D97706", fontWeight: 700 }}>
+                  CLÔTURER
+                </span>
               </button>
             </li>
           )}

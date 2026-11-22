@@ -1,141 +1,78 @@
 "use client";
-
-import React, { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { LogItem } from "@/services/dataService";
-import { LogsIcon } from "@/components/Icons";
-import styles from "@/components/dashboard.module.css";
+import type { LogItem } from "@/services/dataService";
+import styles from "@/components/eventManagement.module.css";
+import ui from "./logs.module.css";
+
+const actionNames: Record<string, string> = {
+  LOGIN: "Connexion", LOGOUT: "Déconnexion", CREATE_EVENT: "Événement créé", UPDATE_EVENT: "Événement modifié",
+  ARCHIVE_EVENT: "Événement archivé", CLOSE_EVENT: "Événement clôturé", IMPORT_CANDIDATES: "Import CSV",
+  CREATE_SELECTOR: "Sélecteur ajouté", UPDATE_SELECTOR: "Sélecteur modifié", REACTIVATE_SELECTOR: "Sélecteur réactivé",
+  REMOVE_SELECTOR: "Sélecteur retiré", ASSIGN_CANDIDATE: "Candidature affectée", SUBMIT_EVALUATION: "Évaluation enregistrée",
+  UPDATE_EVALUATION: "Évaluation modifiée", FINAL_DECISION: "Décision finale", EXPORT_CSV: "Export CSV", EXPORT_SHEETS: "Export Google Sheets",
+  CREATE_USER: "Utilisateur créé", UPDATE_USER: "Utilisateur modifié", DEACTIVATE_USER: "Utilisateur désactivé",
+};
+const detailNames: Record<string, string> = { candidateId: "Candidature", decision: "Décision", inserted: "Importées", skipped: "Ignorées", failed: "Erreurs", comment: "Commentaire", targetCandidates: "Capacité", selectorType: "Type", filename: "Fichier", count: "Total" };
+const decisionNames: Record<string, string> = { accepter: "Acceptée", rejeter: "Refusée", en_attente: "En attente", accepte: "Acceptée", refuse: "Refusée" };
+function readableDetails(details: string) {
+  try {
+    const parsed: unknown = JSON.parse(details);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return details;
+    return Object.entries(parsed).map(([key, value]) => {
+      const label = detailNames[key] ?? key.replace(/([A-Z])/g, " $1");
+      const text = typeof value === "object" ? JSON.stringify(value) : String(value ?? "—");
+      return `${label} : ${key === "decision" ? decisionNames[text] ?? text : text}`;
+    }).join(" · ") || "—";
+  } catch { return details || "—"; }
+}
 
 export default function LogsPage() {
   const [logs, setLogs] = useState<LogItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [next, setNext] = useState<number | null>(null);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    let isMounted = true;
-    async function loadLogs() {
-      try {
-        setLoading(true);
-        const res = await fetch("/api/logs");
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data.logs) {
-            setLogs(data.logs);
-          }
-        }
-      } catch (e) {
-        console.error("Failed to load logs:", e);
-      } finally {
-        if (isMounted) setLoading(false);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ search, ...(cursor ? { cursor: String(cursor) } : {}) });
+    fetch(`/api/logs?${params}`, { signal: controller.signal }).then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Chargement impossible.");
+      if (!controller.signal.aborted) {
+        setLogs((rows) => cursor ? [...rows, ...data.logs] : data.logs);
+        setNext(data.nextCursor);
+        setLoading(false);
       }
-    }
+    }).catch((err) => {
+      if (!controller.signal.aborted) { setError(err.message); setLoading(false); }
+    });
+    return () => controller.abort();
+  }, [search, cursor, refresh]);
 
-    loadLogs();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const getBadgeClass = (type: LogItem["badgeType"]) => {
-    switch (type) {
-      case "create":
-        return styles.logBadgeCreate;
-      case "assign":
-        return styles.logBadgeAssign;
-      case "evaluate":
-        return styles.logBadgeEvaluate;
-      default:
-        return styles.logBadgeUpdate;
-    }
-  };
-
-  return (
-    <DashboardLayout>
-      {({ role }) => {
-        if (role !== "SUPER_ADMIN") {
-          return (
-            <div className={styles.mainCard}>
-              <div style={{ textAlign: "center", padding: "80px 20px", color: "var(--color-primary-red)" }}>
-                <h1 style={{ fontSize: "20px", fontWeight: "700" }}>Access Denied</h1>
-                <p style={{ fontSize: "14px", marginTop: "8px", color: "#6B7280" }}>
-                  System logs are strictly restricted to Super Administrators.
-                </p>
-              </div>
-            </div>
-          );
-        }
-
-        return (
-          <div className={styles.mainCard}>
-            <div className={styles.mainHeader}>
-              <div>
-                <h1 className={styles.pageTitle}>SYSTEM LOGS</h1>
-                <p style={{ fontSize: "14px", color: "#6B7280", marginTop: "4px" }}>
-                  Journal d'audit en temps réel des actions système, assignations et évaluations
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.eventsList}>
-              {loading ? (
-                <div style={{ textAlign: "center", padding: "40px 20px", color: "#8C8F8E" }}>
-                  <p>Chargement des logs d'audit...</p>
-                </div>
-              ) : logs.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "60px 20px", color: "#8C8F8E" }}>
-                  <p style={{ fontSize: "16px", fontWeight: "600" }}>No logs recorded yet</p>
-                  <p style={{ fontSize: "13px", marginTop: "6px" }}>
-                    System security actions and audit events will appear here.
-                  </p>
-                </div>
-              ) : (
-                logs.map((log) => (
-                  <div key={log.id} className={styles.itemCard}>
-                    <div style={{ display: "flex", alignItems: "flex-start", gap: "16px", flex: 1 }}>
-                      <div
-                        style={{
-                          width: "42px",
-                          height: "42px",
-                          borderRadius: "10px",
-                          backgroundColor: "#F3F4F6",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: "var(--color-primary-teal)",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <LogsIcon />
-                      </div>
-
-                      <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                          <span className={`${styles.logBadge} ${getBadgeClass(log.badgeType)}`}>
-                            {log.action}
-                          </span>
-                          <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--color-secondary-black)" }}>
-                            {log.actorName}
-                          </span>
-                          <span style={{ fontSize: "12px", color: "#9CA3AF" }}>
-                            ({log.actorRole})
-                          </span>
-                        </div>
-
-                        <p style={{ fontSize: "13px", color: "#4B5563", lineHeight: "1.4" }}>
-                          {log.details}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: "12px", color: "#9CA3AF", whiteSpace: "nowrap", flexShrink: 0 }}>
-                      {log.timestamp}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        );
-      }}
-    </DashboardLayout>
-  );
+  return <DashboardLayout hideSearch>{() => <section className={styles.container}>
+    <header className={ui.header}><h1>Historique des actions</h1><p>Connexions, affectations, évaluations et modifications.</p></header>
+    <form className={ui.searchBar} role="search" onSubmit={(e) => {
+      e.preventDefault(); setError(""); setLoading(true); setSearch(query.trim()); setCursor(null); setRefresh((value) => value + 1);
+    }}>
+      <label className={ui.searchField}>Rechercher dans les logs
+        <span className={ui.inputWrap}><Search size={18} aria-hidden="true" /><input type="search" placeholder="Action, utilisateur ou élément…" value={query} onChange={(e) => setQuery(e.target.value)} /></span>
+      </label>
+      <button type="submit" disabled={loading}>{loading ? "Recherche…" : "Rechercher"}</button>
+    </form>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    <section className={styles.panel} aria-busy={loading}>
+      <div className={ui.tableHeading}><h2>Journal d’activité</h2><span role="status">{loading ? "Chargement des actions…" : `${logs.length} action${logs.length > 1 ? "s" : ""} affichée${logs.length > 1 ? "s" : ""}`}</span></div>
+      <div className={`${styles.scroll} ${ui.tableScroll}`}><table aria-label="Journal d’activité"><thead><tr><th>Date et heure</th><th>Utilisateur</th><th>Action</th><th>Élément</th><th>Détails</th></tr></thead><tbody>
+        {logs.map((log) => <tr key={log.id}><td>{new Date(log.timestamp).toLocaleString("fr-FR")}</td><td><strong>{log.actorName}</strong><span className={ui.actorRole}>{log.actorRole}</span></td><td><span className={ui.actionBadge} title={log.action}>{actionNames[log.action] ?? log.action.replaceAll("_", " ").toLowerCase()}</span></td><td>{log.entityName.replace(/^Event /, "Événement ").replace(/^Evaluation /, "Évaluation ").replace(/^Candidate /, "Candidature ")}</td><td>{readableDetails(log.details)}</td></tr>)}
+        {!loading && !error && !logs.length && <tr><td colSpan={5} className={ui.empty}>Aucune action pour cette recherche.</td></tr>}
+      </tbody></table></div>
+    </section>
+    {next && <button className={ui.loadMore} disabled={loading} onClick={() => { setError(""); setLoading(true); setCursor(next); }}>{loading ? "Chargement…" : "Charger les actions précédentes"}</button>}
+  </section>}</DashboardLayout>;
 }

@@ -11,6 +11,7 @@ export interface CsvImportRowError {
 
 /** Response shape from POST /api/candidates/import */
 export interface CsvImportResult {
+  coverage?: { assignedCandidates: number; unassignedCandidates: number; fullyAssignedCandidates: number; missingRh: number; missingTechnique: number };
   inserted: number;
   skipped: number;
   failed: number;

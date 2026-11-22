@@ -1,6 +1,10 @@
 "use client";
 
+import { Dialog } from "@/components/Dialog";
+
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { LockIcon, DownloadIcon, CheckCircleIcon } from "./Icons";
 import styles from "./CloseEventModal.module.css";
 
@@ -17,6 +21,7 @@ export function CloseEventModal({
   eventId,
   eventName,
 }: CloseEventModalProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -40,7 +45,9 @@ export function CloseEventModal({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Échec de la clôture de l'événement.");
+        throw new Error(
+          errorData.error || "Échec de la clôture de l'événement.",
+        );
       }
 
       const data = await response.json();
@@ -53,7 +60,10 @@ export function CloseEventModal({
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.setAttribute("download", data.fileName || `candidats_acceptes_event_${eventId}.csv`);
+        link.setAttribute(
+          "download",
+          data.fileName || `candidats_acceptes_event_${eventId}.csv`,
+        );
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -71,7 +81,7 @@ export function CloseEventModal({
       setError(
         err instanceof Error
           ? err.message
-          : "Une erreur est survenue lors de la clôture de l'événement."
+          : "Une erreur est survenue lors de la clôture de l'événement.",
       );
     } finally {
       setLoading(false);
@@ -83,16 +93,15 @@ export function CloseEventModal({
     setError(null);
     onClose();
     if (typeof window !== "undefined") {
-      window.location.href = "/history";
+      router.push("/history");
+      router.refresh();
     }
   };
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={loading} aria-label="Clôturer l’événement"
       className={styles.overlay}
       onClick={() => !loading && onClose()}
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="close-event-title"
     >
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
@@ -119,8 +128,8 @@ export function CloseEventModal({
               <p className={styles.infoText}>
                 La clôture génère et télécharge instantanément un fichier{" "}
                 <strong>.CSV</strong> contenant la liste de tous les{" "}
-                <strong>candidats acceptés</strong> avec leurs coordonnées complètes
-                (Prénom, Nom, Email, Téléphone, Compétences et Évaluations).
+                <strong>candidats acceptés</strong> avec leurs coordonnées
+                (Nom, Prénom, Email et Téléphone). L’export vers un nouvel onglet Google Sheets est disponible dans le tableau de bord après clôture.
               </p>
             </div>
 
@@ -170,14 +179,19 @@ export function CloseEventModal({
             {exportStats && (
               <div className={styles.statsCard}>
                 <div className={styles.statItem}>
-                  <span className={styles.statLabel}>Candidats admis exportés</span>
+                  <span className={styles.statLabel}>
+                    Candidats admis exportés
+                  </span>
                   <span className={styles.statValue}>
                     {exportStats.acceptedCount}
                   </span>
                 </div>
                 <div className={styles.statItem}>
                   <span className={styles.statLabel}>Nouveau statut</span>
-                  <span className={styles.statValue} style={{ color: "#d97706" }}>
+                  <span
+                    className={styles.statValue}
+                    style={{ color: "#d97706" }}
+                  >
                     Clôturé (Historique)
                   </span>
                 </div>
@@ -191,6 +205,7 @@ export function CloseEventModal({
             )}
 
             <div className={styles.successActions}>
+              <Link href={`/events/${eventId}`} onClick={onClose}>Exporter vers Google Sheets depuis le tableau de bord</Link>
               <button
                 type="button"
                 className={styles.finishBtn}
@@ -204,7 +219,8 @@ export function CloseEventModal({
                 onClick={() => {
                   onClose();
                   if (typeof window !== "undefined") {
-                    window.location.href = "/";
+                    router.push("/");
+                    router.refresh();
                   }
                 }}
               >
@@ -214,6 +230,6 @@ export function CloseEventModal({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

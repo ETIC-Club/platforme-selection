@@ -186,7 +186,7 @@
 .subMenuItem {
   padding: 10px 24px 10px 52px;
   font-size: 13px;
-  color: #8a8a8a;
+  color: var(--text-muted);
   text-decoration: none;
   font-weight: 500;
   display: block;

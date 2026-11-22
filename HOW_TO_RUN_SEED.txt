@@ -81,9 +81,5 @@ Puisque vous avez déjà Prisma Studio lancé ("npx prisma studio" sur le port 5
    - "logs" : vous verrez l'historique d'audit des actions.
 
 --------------------------------------------------------------------------------
-ALTERNATIVE DIRECTE DEPUIS LE NAVIGATEUR :
---------------------------------------------------------------------------------
-Si votre serveur Next.js ("npm run dev") tourne, vous pouvez également injecter 
-les données simplement en ouvrant cette URL dans votre navigateur :
-  http://localhost:3000/api/seed
-================================================================================
+Le seeding est disponible uniquement via les scripts CLI.
+Voir README.md pour la configuration locale et les migrations.

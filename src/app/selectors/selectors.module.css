@@ -107,7 +107,7 @@
 
 .selectorEmail {
   font-size: 12px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,7 +131,7 @@
 
 .roleBadgeTechnique {
   background-color: rgba(2, 169, 162, 0.12);
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
 }
 
 /* ── Progress Section ─────────────────────────────────────────── */
@@ -184,7 +184,7 @@
   font-family: var(--font-primary);
   font-size: 11px;
   font-weight: 700;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   margin-left: 8px;
   white-space: nowrap;
 }
@@ -204,7 +204,7 @@
 
 .statusTermine {
   background-color: rgba(26, 175, 93, 0.1);
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
 }
 
 .statusEnCours {
@@ -214,19 +214,21 @@
 
 /* ── Arrow Button ─────────────────────────────────────────────── */
 .arrowButton {
+  composes: primary from "../../components/primaryAction.module.css";
   width: 38px;
   height: 38px;
   min-width: 38px;
-  border-radius: 50%;
-  background: var(--gradient-5);
+
   display: flex;
   align-items: center;
   justify-content: center;
   color: #FFFFFF;
   border: none;
   cursor: pointer;
-  transition: transform 0.15s ease;
+
   flex-shrink: 0;
+
+  border-radius: 50%;
 }
 
 .arrowButton:hover {
@@ -301,7 +303,7 @@
 .emptyState {
   text-align: center;
   padding: 60px 20px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .emptyTitle {
@@ -334,7 +336,7 @@
   border-radius: 8px;
   border: 1px solid var(--color-primary-teal);
   background: transparent;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   font-family: var(--font-primary);
   font-weight: 700;
   font-size: 13px;
@@ -343,7 +345,7 @@
 }
 
 .retryButton:hover {
-  background: var(--color-primary-teal);
+  background: var(--action-gradient);
   color: #FFFFFF;
 }
 
@@ -371,7 +373,7 @@
 
 .pageButton:hover:not(:disabled) {
   background-color: rgba(2, 169, 162, 0.08);
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   border-color: var(--color-primary-teal);
 }
 
@@ -381,13 +383,14 @@
 }
 
 .pageButtonActive {
-  background: var(--gradient-5);
+  composes: primary from "../../components/primaryAction.module.css";
+
   color: #FFFFFF;
   border-color: transparent;
 }
 
 .pageButtonActive:hover {
-  background: var(--gradient-5);
+  background: var(--action-gradient);
   color: #FFFFFF;
 }
 
@@ -395,7 +398,7 @@
   font-family: var(--font-primary);
   font-size: 13px;
   font-weight: 500;
-  color: #8C8F8E;
+  color: var(--text-muted);
   padding: 0 8px;
 }
 
@@ -510,7 +513,7 @@
 
 .dropZoneSubtext {
   font-size: 12px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .selectedFile {
@@ -536,14 +539,14 @@
 
 .selectedFileSize {
   font-size: 12px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
 .removeFileBtn {
   background: none;
   border: none;
-  color: #8C8F8E;
+  color: var(--text-muted);
   font-size: 18px;
   cursor: pointer;
   padding: 2px;
@@ -563,7 +566,7 @@
   font-family: var(--font-primary);
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary-teal);
+  color: var(--color-text-teal);
   text-decoration: none;
   transition: opacity 0.15s ease;
 }
@@ -652,21 +655,21 @@
 
 /* ── Import Button ────────────────────────────────────────────── */
 .importButton {
+  composes: primary from "../../components/primaryAction.module.css";
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: var(--gradient-5);
+
   color: #FFFFFF;
   border: none;
-  border-radius: 10px;
+
   padding: 12px 22px;
-  font-family: var(--font-primary);
+
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 4px 12px rgba(2, 169, 162, 0.25);
+
   width: 100%;
 }
 
@@ -713,12 +716,12 @@
 .resultStatLabel {
   font-size: 11px;
   font-weight: 600;
-  color: #8C8F8E;
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
 .resultStatInserted .resultStatValue {
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
 }
 
 .resultStatSkipped .resultStatValue {
@@ -754,20 +757,20 @@
 
 /* ── Add Button (matching addEventBtn from dashboard) ─────────── */
 .addButton {
+  composes: primary from "../../components/primaryAction.module.css";
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--gradient-5);
+
   color: #FFFFFF;
   border: none;
-  border-radius: 10px;
+
   padding: 12px 22px;
-  font-family: var(--font-primary);
+
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 4px 12px rgba(2, 169, 162, 0.25);
+
   white-space: nowrap;
 }
 
@@ -834,7 +837,7 @@
 
 .detailEmail {
   font-size: 13px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .detailStatsRow {
@@ -858,7 +861,7 @@
 .detailStatLabel {
   font-size: 11px;
   font-weight: 600;
-  color: #8C8F8E;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -904,7 +907,7 @@
 
 .assignmentCandEmail {
   font-size: 12px;
-  color: #8C8F8E;
+  color: var(--text-muted);
 }
 
 .assignmentDecision {
@@ -916,7 +919,7 @@
 
 .decisionAccepter {
   background-color: rgba(26, 175, 93, 0.12);
-  color: var(--color-primary-green);
+  color: var(--color-text-green);
 }
 
 .decisionRejeter {
@@ -974,7 +977,7 @@
   border-radius: 6px;
   border: none;
   background: rgba(0, 0, 0, 0.05);
-  color: #8C8F8E;
+  color: var(--text-muted);
   font-size: 12px;
   display: flex;
   align-items: center;
@@ -1068,7 +1071,7 @@
 
 .comboboxOptionEmail {
   font-size: 11px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

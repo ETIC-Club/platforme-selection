@@ -34,7 +34,7 @@
 .pageSubtitle {
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 13px;
-  color: #8C8F8E;
+  color: var(--text-muted);
   font-weight: 500;
   margin: 0;
 }
@@ -210,7 +210,7 @@
 }
 
 .viewMoreBtn:hover {
-  background-color: #02A9A2;
+  background: var(--action-gradient);
   color: #FFFFFF;
 }
 
@@ -338,7 +338,7 @@
 .timelineStepDate {
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 11px;
-  color: #9CA3AF;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -454,7 +454,7 @@
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 11px;
   font-weight: 700;
-  color: #9CA3AF;
+  color: var(--text-muted);
   letter-spacing: 0.5px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
@@ -608,3 +608,26 @@
     width: 65px;
   }
 }
+
+.dashboardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.importButton {
+  composes: primary from "../../../components/primaryAction.module.css";
+
+  color: #fff;
+  border: 0;
+
+  padding: 12px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.importButton:hover { background: var(--action-gradient); }
+.importButton:focus-visible { outline: 2px solid #087f78; outline-offset: 3px; }

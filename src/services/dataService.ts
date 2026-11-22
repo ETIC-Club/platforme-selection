@@ -1,3 +1,4 @@
+import { getActor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export interface LogItem {
@@ -12,50 +13,24 @@ export interface LogItem {
   badgeType: "create" | "assign" | "evaluate" | "auth" | "update";
 }
 
-const MOCK_LOGS: LogItem[] = [];
-
-export async function getSystemLogs(): Promise<LogItem[]> {
-  if (prisma) {
-    try {
-      const logs = await prisma.log.findMany({
-        include: { user: true },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
-
-      if (logs && logs.length > 0) {
-        return logs.map((l) => {
-          let badgeType: LogItem["badgeType"] = "update";
-          if (l.action.toLowerCase().includes("créa")) badgeType = "create";
-          else if (l.action.toLowerCase().includes("assign")) badgeType = "assign";
-          else if (l.action.toLowerCase().includes("éval")) badgeType = "evaluate";
-
-          const detailsStr = typeof l.details === "string" ? l.details : JSON.stringify(l.details || "");
-
-          return {
-            id: l.id,
-            action: l.action,
-            actorName: l.user?.fullName || "Système",
-            actorRole: l.user?.isSuperAdmin ? "Super Admin" : "Sélecteur",
-            entityType: l.entityType || "Général",
-            entityName: `${l.entityType || "Entité"} #${l.entityId || ""}`,
-            details: detailsStr,
-            timestamp: new Date(l.createdAt).toLocaleDateString("fr-FR", {
-              day: "numeric",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            badgeType,
-          };
-        });
-      }
-    } catch (e) {
-      console.warn("Prisma logs query failed:", e);
-    }
-  }
-
-  return MOCK_LOGS;
+export async function getSystemLogs(options: { cursor?: number; search?: string; pageSize?: number } = {}): Promise<LogItem[]> {
+  const logs = await prisma.log.findMany({
+    where: options.search ? { OR: [
+      { action: { contains: options.search, mode: "insensitive" } },
+      { entityType: { contains: options.search, mode: "insensitive" } },
+      { user: { fullName: { contains: options.search, mode: "insensitive" } } },
+    ] } : {},
+    ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+    include: { user: true }, orderBy: { id: "desc" }, take: options.pageSize ?? 50,
+  });
+  return logs.map((log) => ({
+    id: log.id, action: log.action, actorName: log.user?.fullName || log.user?.email || "Système",
+    actorRole: log.user?.isSuperAdmin ? "Super Admin" : "Sélecteur", entityType: log.entityType || "Général",
+    entityName: `${log.entityType || "Entité"} #${log.entityId ?? ""}`,
+    details: typeof log.details === "string" ? log.details : JSON.stringify(log.details ?? {}),
+    timestamp: log.createdAt.toISOString(),
+    badgeType: /LOGIN|LOGOUT/.test(log.action) ? "auth" : /ASSIGN/.test(log.action) ? "assign" : /EVALUATION/.test(log.action) ? "evaluate" : /CREATE|IMPORT/.test(log.action) ? "create" : "update",
+  }));
 }
 
 export interface ActiveEventItem {
@@ -70,19 +45,28 @@ export interface ActiveEventItem {
 }
 
 export async function getActiveEvents(): Promise<ActiveEventItem[]> {
+  const actor = await getActor();
   if (prisma) {
     try {
       const events = await prisma.event.findMany({
-        where: { status: "en_cours" },
+        where: {
+          status: "en_cours",
+          archivedAt: null,
+          ...(actor.isSuperAdmin
+            ? {}
+            : { selectors: { some: { userId: actor.id, isActive: true } } }),
+        },
         include: {
-          candidates: true,
+          _count: {
+            select: { candidates: { where: { finalStatus: "accepte" } } },
+          },
         },
         orderBy: { createdAt: "desc" },
       });
 
       if (events && events.length > 0) {
         return events.map((ev, idx) => {
-          const selected = ev.candidates.filter((c) => c.finalStatus === "accepte").length;
+          const selected = ev._count.candidates;
           const createdDate = new Date(ev.createdAt);
           const dateStr = createdDate.toLocaleDateString("fr-FR", {
             day: "numeric",
@@ -115,7 +99,7 @@ export async function getActiveEvents(): Promise<ActiveEventItem[]> {
         });
       }
     } catch (e) {
-      console.warn("Prisma active events query failed:", e);
+      throw e;
     }
   }
 

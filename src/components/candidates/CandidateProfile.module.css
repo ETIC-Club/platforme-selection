@@ -127,7 +127,7 @@
 
 .infoLabel {
   font-size: 13px;
-  color: #9CA3AF;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -252,7 +252,7 @@
 }
 
 .decisionComment {
-  color: #9CA3AF;
+  color: var(--text-muted);
   font-size: 14px;
   font-style: italic;
 }
@@ -333,6 +333,6 @@
 }
 
 .historySubtitle {
-  color: #9CA3AF;
+  color: var(--text-muted);
   font-size: 13px;
 }

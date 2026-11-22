@@ -127,7 +127,7 @@
   display: flex;
   align-items: center;
   font-size: 10px;
-  color: #00A99D;
+  color: var(--color-text-green);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -167,7 +167,7 @@
 
 .badgeAccepte {
   background: #ECFDF5;
-  color: #10B981; /* Emerald 500 */
+  color: var(--color-text-green); /* Emerald 500 */
 }
 
 .badgeRefuse {
@@ -177,16 +177,17 @@
 
 .badgePending {
   background: #f6f7f9;
-  color: #8a8a8a;
+  color: var(--text-muted);
 }
 
 .arrowButton {
+  composes: primary from "../primaryAction.module.css";
   flex: 0 0 auto;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+
   border: none;
-  background: #02A9A2; /* ETIC Teal */
+   /* ETIC Teal */
   color: white;
   font-size: 16px;
   font-weight: bold;
@@ -194,11 +195,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(2, 169, 162, 0.4);
+
+  border-radius: 50%;
 }
 
 .arrowButton:hover {
-  background: #028b85;
+  background: var(--action-gradient);
 }
 
 .showMoreButton {
@@ -240,7 +242,7 @@
 .emptyState {
   text-align: center;
   padding: 32px;
-  color: #8a8a8a;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -249,23 +251,23 @@
     flex-wrap: wrap;
     gap: 16px;
   }
-  
+
   .identity {
     flex: 1 1 calc(100% - 76px); /* account for avatar + gap */
   }
-  
+
   .progressWrap {
     flex: 1 1 100%;
   }
-  
+
   .comments {
     flex: 1 1 100%;
   }
-  
+
   .decisionSelect, .badge {
     flex: 1 1 calc(100% - 56px); /* account for arrow button + gap */
   }
-  
+
   .arrowButton {
     margin-left: auto;
   }

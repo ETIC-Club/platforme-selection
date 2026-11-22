@@ -1,3 +1,4 @@
+import { withApiAuth, apiError } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { SelectorViewModel, SelectorsApiResponse } from "@/lib/types";
@@ -16,7 +17,7 @@ import type { SelectorViewModel, SelectorsApiResponse } from "@/lib/types";
 // The progress is: (evaluated assignments) / (total assignments).
 // ────────────────────────────────────────────────────────────────
 
-export async function GET(request: NextRequest) {
+async function GETHandler(request: NextRequest) {
   if (!prisma) {
     return NextResponse.json(
       { error: "Database connection unavailable" },
@@ -28,7 +29,10 @@ export async function GET(request: NextRequest) {
   const statusFilter = searchParams.get("status") ?? "all";
   const search = searchParams.get("search")?.trim().toLowerCase() ?? "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
-  const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit")) || 10));
+  const limit = Math.min(
+    50,
+    Math.max(1, Number(searchParams.get("limit")) || 10),
+  );
   const eventIdParam = searchParams.get("eventId");
 
   try {
@@ -41,26 +45,31 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Fetch all active selectors with their assignments and evaluations
+    // Aggregate progress without loading every evaluation into memory.
     const rawSelectors = await prisma.eventSelector.findMany({
       where: whereClause,
       include: {
-        user: true,
-        assignments: {
-          include: {
-            evaluation: true,
-          },
-        },
+        user: { select: { fullName: true, email: true } },
+        _count: { select: { assignments: true } },
       },
       orderBy: { addedAt: "desc" },
     });
 
+    const completed = await prisma.assignment.groupBy({
+      by: ["eventSelectorId"],
+      where: {
+        eventSelectorId: { in: rawSelectors.map((s) => s.id) },
+        evaluation: { decision: { not: null } },
+      },
+      _count: true,
+    });
+    const completedCounts = new Map(
+      completed.map((row) => [row.eventSelectorId, row._count]),
+    );
     // Transform to view models
     let selectors: SelectorViewModel[] = rawSelectors.map((es) => {
-      const totalAssignments = es.assignments.length;
-      const evaluatedCount = es.assignments.filter(
-        (a) => a.evaluation && a.evaluation.decision !== null,
-      ).length;
+      const totalAssignments = es._count.assignments;
+      const evaluatedCount = completedCounts.get(es.id) ?? 0;
 
       const progressPercent =
         totalAssignments > 0
@@ -119,9 +128,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (err: unknown) {
-    console.error("GET /api/selectors failed:", err);
-    const message =
-      err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return apiError(err);
   }
 }
+
+export const GET = withApiAuth(GETHandler);

@@ -21,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr" suppressHydrationWarning className={montserrat.variable}>
-      <body suppressHydrationWarning className={montserrat.className}>
+      <body suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

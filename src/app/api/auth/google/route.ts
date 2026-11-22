@@ -6,8 +6,11 @@ import { signSession, SESSION_COOKIE } from "@/lib/session";
 const client = new OAuth2Client(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
 export async function POST(request: NextRequest) {
-  const { credential } = await request.json();
-  if (!credential) {
+  if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID)
+    return NextResponse.json({ error: "Connexion Google non configurée." }, { status: 503 });
+  const body = await request.json().catch(() => null);
+  const credential = body?.credential;
+  if (typeof credential !== "string" || !credential) {
     return NextResponse.json({ error: "Missing credential" }, { status: 400 });
   }
 
@@ -19,15 +22,24 @@ export async function POST(request: NextRequest) {
     });
     payload = ticket.getPayload();
   } catch {
-    return NextResponse.json({ error: "Invalid Google token" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Invalid Google token" },
+      { status: 401 },
+    );
   }
 
   if (!payload?.sub || !payload.email) {
-    return NextResponse.json({ error: "Incomplete Google profile" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Incomplete Google profile" },
+      { status: 401 },
+    );
   }
 
   if (!prisma) {
-    return NextResponse.json({ error: "Database unavailable" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Database unavailable" },
+      { status: 500 },
+    );
   }
 
   const email = payload.email.toLowerCase().trim();
@@ -38,10 +50,10 @@ export async function POST(request: NextRequest) {
     where: { email },
   });
 
-  if (!existingUser) {
+  if (!existingUser || !existingUser.isActive || !payload.email_verified) {
     return NextResponse.json(
       { error: "Compte non autorisé. Contactez un administrateur." },
-      { status: 403 }
+      { status: 403 },
     );
   }
 
@@ -53,7 +65,7 @@ export async function POST(request: NextRequest) {
   if (conflictingUser && conflictingUser.id !== existingUser.id) {
     return NextResponse.json(
       { error: "Ce compte Google est déjà lié à un autre compte utilisateur." },
-      { status: 409 }
+      { status: 409 },
     );
   }
 
@@ -73,8 +85,12 @@ export async function POST(request: NextRequest) {
     email: user.email,
     isSuperAdmin: user.isSuperAdmin,
   });
+  await prisma.log.create({ data: { userId: user.id, action: "LOGIN", entityType: "User", entityId: user.id } });
 
-  const response = NextResponse.json({ ok: true, isSuperAdmin: user.isSuperAdmin });
+  const response = NextResponse.json({
+    ok: true,
+    isSuperAdmin: user.isSuperAdmin,
+  });
   response.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

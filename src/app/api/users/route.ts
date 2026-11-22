@@ -1,567 +1,229 @@
-import { NextResponse } from "next/server";
-
+import { deactivateUser } from "@/lib/users";
+import { NextRequest, NextResponse } from "next/server";
+import { Prisma, SelectorType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getActor, withApiAuth, HttpError, lockEvent } from "@/lib/auth";
+import { distributeAssignments } from "@/lib/assignments";
 
-export async function GET(request: Request) {
-  try {
-    if (!prisma) {
-      return NextResponse.json(
-        { error: "Database is not configured." },
-        { status: 500 }
-      );
-    }
-
-    const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search")?.toLowerCase().trim();
-    const typeFilter = searchParams.get("type")?.toLowerCase().trim();
-
-    const users = await prisma.user.findMany({
-      include: {
-        eventSelectors: {
-          include: {
-            event: true,
-            assignments: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
-
-    let selectorTypeMap = new Map<number, string>();
-    try {
-      const rawTypes = await prisma.$queryRawUnsafe<{ id: number; selector_type: string | null }[]>(
-        'SELECT id, selector_type::text FROM users'
-      );
-      for (const row of rawTypes) {
-        if (row.selector_type) {
-          selectorTypeMap.set(row.id, row.selector_type);
-        }
-      }
-    } catch {
-      // fallback if column doesn't exist
-    }
-
-    const formattedUsers = users.map((user) => {
-      const events = user.eventSelectors.length;
-
-      const candidates = user.eventSelectors.reduce(
-        (total, selector) =>
-          total + selector.assignments.length,
-        0
-      );
-
-      const selectorType =
-        selectorTypeMap.get(user.id) ??
-        (user as any).selectorType ??
-        user.eventSelectors[0]?.selectorType;
-
-      let role = "Sélecteur Dev";
-      let roleType = "selector_dev";
-
-      if (user.isSuperAdmin) {
-        role = "Admin";
-        roleType = "admin";
-      } else if (selectorType === "RH") {
-        role = "Sélecteur RH";
-        roleType = "selector_rh";
-      } else {
-        role = "Sélecteur Dev";
-        roleType = "selector_dev";
-      }
-
-      return {
-        id: user.id,
-        name: user.fullName ?? "",
-        email: user.email,
-        joined: user.createdAt.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
-        events: user.isSuperAdmin ? 0 : events,
-        candidates: user.isSuperAdmin ? 0 : candidates,
-        role,
-        roleType,
-      };
-    });
-
-    let filtered = formattedUsers;
-    if (search) {
-      filtered = filtered.filter(
-        (u) =>
-          u.name.toLowerCase().includes(search) ||
-          u.email.toLowerCase().includes(search)
-      );
-    }
-    if (typeFilter && typeFilter !== "all" && typeFilter !== "tous") {
-      filtered = filtered.filter((u) => {
-        if (typeFilter === "dev" || typeFilter === "technique") {
-          return u.roleType === "selector_dev" || u.role.toLowerCase().includes("dev");
-        }
-        if (typeFilter === "rh") {
-          return u.roleType === "selector_rh" || u.role.toLowerCase().includes("rh");
-        }
-        return (
-          u.roleType.toLowerCase() === typeFilter ||
-          u.role.toLowerCase().includes(typeFilter)
-        );
-      });
-    }
-
-    return NextResponse.json(filtered);
-  } catch (error) {
-    console.error("GET /api/users error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to load users." },
-      { status: 500 }
+function roleFields(role: unknown): {
+  isSuperAdmin: boolean;
+  selectorType: SelectorType | null;
+} {
+  if (role === "Admin") return { isSuperAdmin: true, selectorType: null };
+  if (role === "Sélecteur RH" || role === "Selector RH")
+    return { isSuperAdmin: false, selectorType: "RH" };
+  if (["Sélecteur Dev", "Selector Technique", "DEV"].includes(String(role)))
+    return { isSuperAdmin: false, selectorType: "Technique" };
+  throw new HttpError(400, "Rôle invalide.");
+}
+function normalizeEmail(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+  )
+    throw new HttpError(400, "Adresse email invalide.");
+  return value.trim().toLowerCase();
+}
+async function assignEvent(
+  tx: Prisma.TransactionClient,
+  userId: number,
+  type: SelectorType | null,
+  event: unknown,
+  actorId: number,
+) {
+  if (!type || typeof event !== "string" || !event.trim()) return;
+  const events = await tx.event.findMany({
+    where: { name: event.trim() },
+    take: 2,
+  });
+  if (events.length !== 1)
+    throw new HttpError(
+      events.length ? 409 : 404,
+      "Sélectionnez un événement au nom unique.",
     );
-  }
+  const eventId = events[0].id;
+  await lockEvent(tx, eventId);
+  // A membership belongs permanently to its original event and evaluation track.
+  await tx.eventSelector.updateMany({
+    where: { userId, eventId, selectorType: { not: type } },
+    data: { isActive: false },
+  });
+  await tx.eventSelector.upsert({
+    where: {
+      eventId_userId_selectorType: { eventId, userId, selectorType: type },
+    },
+    create: { eventId, userId, selectorType: type, addedBy: actorId },
+    update: { isActive: true },
+  });
+  await distributeAssignments(tx, eventId, actorId);
 }
 
-export async function POST(request: Request) {
-  try {
-    if (!prisma) {
-      return NextResponse.json(
-        { error: "Database is not configured." },
-        { status: 500 }
-      );
-    }
-
-    const body = await request.json();
-
-    const {
-      firstName,
-      lastName,
-      email,
-      role,
-      event,
-    } = body;
-
-    if (!firstName?.trim()) {
-      return NextResponse.json(
-        { error: "First name is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!lastName?.trim()) {
-      return NextResponse.json(
-        { error: "Last name is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!email?.trim()) {
-      return NextResponse.json(
-        { error: "Email is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!role) {
-      return NextResponse.json(
-        { error: "Role is required." },
-        { status: 400 }
-      );
-    }
-
+export const GET = withApiAuth(async (request: NextRequest) => {
+  const search = request.nextUrl.searchParams.get("search")?.trim();
+  const type = request.nextUrl.searchParams.get("type")?.toLowerCase();
+  const users = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      ...(search
+        ? {
+            OR: [
+              { email: { contains: search, mode: "insensitive" } },
+              { fullName: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      eventSelectors: {
+        where: { isActive: true },
+        include: { _count: { select: { assignments: true } } },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const formatted = users.map((user) => {
     const selectorType =
-      role === "Sélecteur RH" || role === "Selector RH"
-        ? "RH"
-        : role === "Sélecteur Dev" || role === "Selector Technique"
-          ? "Technique"
-          : null;
-
-    const existingUser = await prisma.user.findUnique({
-      where: {
-        email: email.trim(),
+      user.selectorType ?? user.eventSelectors[0]?.selectorType;
+    return {
+      id: user.id,
+      name: user.fullName ?? "",
+      email: user.email,
+      joined: user.createdAt.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+      events: user.isSuperAdmin ? 0 : user.eventSelectors.length,
+      candidates: user.isSuperAdmin
+        ? 0
+        : user.eventSelectors.reduce((sum, s) => sum + s._count.assignments, 0),
+      role: user.isSuperAdmin
+        ? "Admin"
+        : selectorType === "RH"
+          ? "Sélecteur RH"
+          : "Sélecteur Dev",
+      roleType: user.isSuperAdmin
+        ? "admin"
+        : selectorType === "RH"
+          ? "selector_rh"
+          : "selector_dev",
+    };
+  });
+  return NextResponse.json(
+    formatted.filter(
+      (u) =>
+        !type ||
+        ["all", "tous"].includes(type) ||
+        (type === "rh"
+          ? u.roleType === "selector_rh"
+          : ["dev", "technique"].includes(type)
+            ? u.roleType === "selector_dev"
+            : u.roleType === type),
+    ),
+  );
+});
+export const POST = withApiAuth(async (request: NextRequest) => {
+  const body = await request.json();
+  const actor = await getActor();
+  if (
+    typeof body.firstName !== "string" ||
+    !body.firstName.trim() ||
+    typeof body.lastName !== "string" ||
+    !body.lastName.trim()
+  )
+    throw new HttpError(400, "Nom et prénom requis.");
+  const email = normalizeEmail(body.email);
+  const roles = roleFields(body.role);
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: {
+        email,
+        fullName: `${body.firstName.trim()} ${body.lastName.trim()}`,
+        ...roles,
       },
     });
-
-    if (existingUser) {
-      return NextResponse.json(
-        { error: "A user with this email already exists." },
-        { status: 409 }
-      );
-    }
-
-    let eventRecord = null;
-
-    if (selectorType && event && typeof event === "string" && event.trim()) {
-      eventRecord = await prisma.event.findFirst({
-        where: {
-          name: event.trim(),
-        },
-      });
-
-      if (!eventRecord) {
-        return NextResponse.json(
-          { error: "Event not found." },
-          { status: 404 }
-        );
-      }
-    }
-
-    const isSuperAdmin = role === "Admin";
-    const fullName = `${firstName.trim()} ${lastName.trim()}`;
-
-    const insertedRows = await prisma.$queryRawUnsafe<{ id: number }[]>(
-      `INSERT INTO users (email, full_name, is_super_admin, google_id, selector_type, created_at)
-       VALUES ($1, $2, $3, NULL, $4::"SelectorType", NOW())
-       RETURNING id;`,
-      email.trim(),
-      fullName,
-      isSuperAdmin,
-      selectorType
-    );
-
-    const newUserId = insertedRows[0]?.id;
-
-    if (!newUserId) {
-      throw new Error("Failed to insert user.");
-    }
-
-    if (selectorType && eventRecord) {
-      await prisma.eventSelector.create({
-        data: {
-          userId: newUserId,
-          eventId: eventRecord.id,
-          selectorType,
-          isActive: true,
-        },
-      });
-    }
-
-    return NextResponse.json(
-      {
-        message: "User created successfully.",
-        id: newUserId,
+    await assignEvent(tx, created.id, roles.selectorType, body.event, actor.id);
+    await tx.log.create({
+      data: {
+        userId: actor.id,
+        action: "CREATE_USER",
+        entityType: "User",
+        entityId: created.id,
       },
-      { status: 201 }
-    );
-  } catch (error) {
-    console.error("POST /api/users error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to create user." },
-      { status: 500 }
-    );
+    });
+    return created;
+  });
+  return NextResponse.json(
+    { id: user.id, message: "User created successfully." },
+    { status: 201 },
+  );
+});
+export const PATCH = withApiAuth(async (request: NextRequest) => {
+  const body = await request.json();
+  const actor = await getActor();
+  const id = Number(body.id);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new HttpError(400, "Identifiant invalide.");
+  const updates: Prisma.UserUpdateInput = {};
+  if (body.name !== undefined) {
+    if (typeof body.name !== "string" || !body.name.trim())
+      throw new HttpError(400, "Nom requis.");
+    updates.fullName = body.name.trim();
   }
-}
-
-export async function PATCH(request: Request) {
-  try {
-    if (!prisma) {
-      return NextResponse.json(
-        { error: "Database is not configured." },
-        { status: 500 }
-      );
-    }
-
-    const body = await request.json();
-
-    const id = Number(body.id);
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "User id is required." },
-        { status: 400 }
-      );
-    }
-
-    const currentUser = await prisma.user.findUnique({
-      where: { id },
-      include: {
-        eventSelectors: true,
-      },
-    });
-
-    if (!currentUser) {
-      return NextResponse.json(
-        { error: "User not found." },
-        { status: 404 }
-      );
-    }
-
-    const updateData: {
-      fullName?: string;
-      email?: string;
-      isSuperAdmin?: boolean;
-    } = {};
-
-    if (body.name !== undefined) {
-      if (
-        typeof body.name !== "string" ||
-        !body.name.trim()
-      ) {
-        return NextResponse.json(
-          { error: "Name cannot be empty." },
-          { status: 400 }
-        );
-      }
-
-      updateData.fullName = body.name.trim();
-    }
-
-    if (body.email !== undefined) {
-      if (
-        typeof body.email !== "string" ||
-        !body.email.trim()
-      ) {
-        return NextResponse.json(
-          { error: "Email cannot be empty." },
-          { status: 400 }
-        );
-      }
-
-      updateData.email = body.email.trim();
-    }
-
+  if (body.email !== undefined) updates.email = normalizeEmail(body.email);
+  const roles = body.role !== undefined ? roleFields(body.role) : null;
+  if (roles) Object.assign(updates, roles);
+  const user = await prisma.$transaction(async (tx) => {
+    // Serialize account administration to protect the last active administrator.
+    await tx.$queryRaw`SELECT id FROM users ORDER BY id FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id } });
+    if (!current || !current.isActive)
+      throw new HttpError(404, "Utilisateur introuvable.");
     if (
-      updateData.email &&
-      updateData.email !== currentUser.email
-    ) {
-      const existingUser = await prisma.user.findUnique({
-        where: {
-          email: updateData.email,
-        },
+      current.isSuperAdmin &&
+      roles &&
+      !roles.isSuperAdmin &&
+      (await tx.user.count({
+        where: { isSuperAdmin: true, isActive: true },
+      })) <= 1
+    )
+      throw new HttpError(409, "Conservez au moins un administrateur actif.");
+    if (roles) {
+      const memberships = await tx.eventSelector.findMany({
+        where: { userId: id, isActive: true },
+        orderBy: { eventId: "asc" },
       });
-
-      if (existingUser) {
-        return NextResponse.json(
-          { error: "A user with this email already exists." },
-          { status: 409 }
-        );
-      }
-    }
-
-    const role = body.role;
-
-    if (role !== undefined) {
-      const validRoles = [
-        "Admin",
-        "Sélecteur RH",
-        "Sélecteur Dev",
-        "Selector RH",
-        "Selector Technique",
-        "DEV",
-      ];
-
-      if (!validRoles.includes(role)) {
-        return NextResponse.json(
-          { error: "Invalid role." },
-          { status: 400 }
-        );
-      }
-
-      if (role === "Admin") {
-        updateData.isSuperAdmin = true;
-        if (currentUser.eventSelectors.length > 0) {
-          await prisma.eventSelector.deleteMany({
-            where: {
-              userId: id,
-            },
-          });
-        }
-      } else {
-        updateData.isSuperAdmin = false;
-      }
-
-      const selectorType =
-        role === "Sélecteur RH" || role === "Selector RH"
-          ? "RH"
-          : role === "Sélecteur Dev" || role === "Selector Technique" || role === "DEV"
-            ? "Technique"
-            : null;
-
-      /*
-       * DEV
-       * ----
-       * No selector assignment is needed.
-       */
-      if (role === "DEV") {
-        if (currentUser.eventSelectors.length > 0) {
-          await prisma.eventSelector.deleteMany({
-            where: {
-              userId: id,
-            },
-          });
-        }
-      }
-
-      /*
-       * SELECTOR
-       * --------
-       * A selector must have an event.
-       */
-      if (selectorType) {
-        if (typeof body.event === "string" && body.event.trim()) {
-          const eventRecord = await prisma.event.findFirst({
-            where: {
-              name: body.event.trim(),
-            },
-          });
-
-          if (!eventRecord) {
-            return NextResponse.json(
-              { error: "Event not found." },
-              { status: 404 }
-            );
-          }
-
-          const existingSelector =
-            currentUser.eventSelectors[0];
-
-          if (existingSelector) {
-            await prisma.eventSelector.update({
-              where: {
-                id: existingSelector.id,
-              },
-              data: {
-                eventId: eventRecord.id,
-                selectorType,
-                isActive: true,
-              },
-            });
-          } else {
-            await prisma.eventSelector.create({
-              data: {
-                userId: id,
-                eventId: eventRecord.id,
-                selectorType,
-                isActive: true,
-              },
-            });
-          }
-        }
-      }
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { id },
-      data: updateData,
-    });
-
-    if (role !== undefined) {
-      try {
-        if (selectorType) {
-          await prisma.$executeRawUnsafe(
-            'UPDATE users SET selector_type = $1::"SelectorType" WHERE id = $2',
-            selectorType,
-            id
-          );
-        } else {
-          await prisma.$executeRawUnsafe(
-            'UPDATE users SET selector_type = NULL WHERE id = $1',
-            id
-          );
-        }
-      } catch (err) {
-        console.warn("Could not update selector_type column:", err);
-      }
-    }
-
-    return NextResponse.json({
-      id: updatedUser.id,
-      name: updatedUser.fullName ?? "",
-      email: updatedUser.email,
-    });
-  } catch (error) {
-    console.error("PATCH /api/users error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to update user." },
-      { status: 500 }
-    );
-  }
-}
-
-export async function DELETE(request: Request) {
-  try {
-    if (!prisma) {
-      return NextResponse.json(
-        { error: "Database is not configured." },
-        { status: 500 }
-      );
-    }
-
-    const { searchParams } = new URL(request.url);
-    const id = Number(searchParams.get("id"));
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "User id is required." },
-        { status: 400 }
-      );
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id },
-    });
-
-    if (!user) {
-      return NextResponse.json(
-        { error: "User not found." },
-        { status: 404 }
-      );
-    }
-
-    await prisma.$transaction(async (tx) => {
-      // Remove nullable references to this user first.
-      await tx.event.updateMany({
-        where: { createdBy: id },
-        data: { createdBy: null },
-      });
-
+      for (const eventId of [...new Set(memberships.map((s) => s.eventId))])
+        await lockEvent(tx, eventId, false);
       await tx.eventSelector.updateMany({
-        where: { addedBy: id },
-        data: { addedBy: null },
+        where: {
+          userId: id,
+          ...(roles.selectorType
+            ? { selectorType: { not: roles.selectorType } }
+            : {}),
+        },
+        data: { isActive: false },
       });
-
-      await tx.assignment.updateMany({
-        where: { assignedBy: id },
-        data: { assignedBy: null },
-      });
-
-      await tx.evaluationHistory.updateMany({
-        where: { modifiedBy: id },
-        data: { modifiedBy: null },
-      });
-
-      await tx.export.updateMany({
-        where: { exportedBy: id },
-        data: { exportedBy: null },
-      });
-
-      await tx.log.updateMany({
-        where: { userId: id },
-        data: { userId: null },
-      });
-
-      // A selector belongs to a user, so remove the user's
-      // event selectors and their assignments.
-      await tx.eventSelector.deleteMany({
-        where: { userId: id },
-      });
-
-      await tx.user.delete({
-        where: { id },
-      });
+      await assignEvent(tx, id, roles.selectorType, body.event, actor.id);
+    }
+    const updated = await tx.user.update({ where: { id }, data: updates });
+    await tx.log.create({
+      data: {
+        userId: actor.id,
+        action: "UPDATE_USER",
+        entityType: "User",
+        entityId: id,
+      },
     });
+    return updated;
+  });
+  return NextResponse.json({
+    id: user.id,
+    name: user.fullName ?? "",
+    email: user.email,
+  });
+});
 
-    return NextResponse.json({
-      message: "User deleted successfully.",
-      id,
-    });
-  } catch (error) {
-    console.error("DELETE /api/users error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to delete user." },
-      { status: 500 }
-    );
-  }
-}
+export const DELETE = withApiAuth(async (request: NextRequest) =>
+  deactivateUser(Number(request.nextUrl.searchParams.get("id"))),
+);

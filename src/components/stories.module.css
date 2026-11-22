@@ -35,7 +35,6 @@
   box-sizing: border-box;
 }
 
-
 /* Story Progress Bars */
 .progressSegments {
   position: absolute;
@@ -219,8 +218,6 @@
   box-sizing: border-box;
 }
 
-
-
 .storyTitleRow {
   display: flex;
   align-items: center;
@@ -343,7 +340,8 @@
   border-color: rgba(26, 175, 93, 0.4);
 }
 .decisionBtnAccepterActive {
-  background-color: #1AAF5D;
+  composes: primary from "./primaryAction.module.css";
+
   border-color: #1AAF5D;
   color: #FFFFFF;
 }
@@ -385,16 +383,17 @@
 }
 
 .submitDecisionBtn {
-  background: var(--gradient-5);
+  composes: primary from "./primaryAction.module.css";
+
   color: #FFFFFF;
   border: none;
-  border-radius: 10px;
+
   padding: 12px;
-  font-family: var(--font-primary);
+
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+
   margin-top: 4px;
 }
 
@@ -485,7 +484,7 @@
 }
 
 .trackBtnActive {
-  background: #00DABF;
+  background: var(--action-gradient);
   color: #032326;
 }
 

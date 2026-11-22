@@ -1,567 +1,218 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CheckIcon,
-  XIcon,
-  ClockIcon,
-  MessageSquareIcon,
-  QuoteIcon,
-  ArrowLeftIcon,
-} from "./Icons";
-import { CandidateDetail } from "@/services/candidateService";
 import { useAuth } from "@/context/AuthContext";
+import type { CandidateDetail } from "@/services/candidateService";
 import styles from "./selectorCandidates.module.css";
+import { safeWebUrl } from "@/lib/candidate-content";
+import { CANDIDATE_FIELDS } from "@/lib/field-policy";
 
-const MOCK_SELECTOR_CANDIDATES: CandidateDetail[] = [
-  {
-    id: 190,
-    eventId: 1,
-    nom: "Bensaïd",
-    prenom: "Yacine",
-    email: "y_bensaid@esi.dz",
-    telephone: "+213 555 12 34 56",
-    education: "Data & IA",
-    bio: "Passionné par l'apprentissage automatique et le deep learning. Expérience en vision par ordinateur et NLP.",
-    cvUrl: "",
-    githubUrl: "",
-    competences: ["Python", "PyTorch", "TensorFlow", "Pandas", "Scikit-Learn"],
-    projets: [],
-    finalStatus: "en_attente",
-    evaluations: [],
-  },
-  {
-    id: 191,
-    eventId: 1,
-    nom: "Mansouri",
-    prenom: "Lina",
-    email: "l_mansouri@esi.dz",
-    telephone: "+213 555 98 76 54",
-    education: "Développement web · L3 Informatique",
-    bio: "J'ai construit une API REST avec authentification JWT pour un projet scolaire, déployée avec Docker.",
-    cvUrl: "",
-    githubUrl: "",
-    competences: ["React", "Node.js", "PostgreSQL", "Docker"],
-    projets: [],
-    finalStatus: "en_attente",
-    evaluations: [],
-  },
-  {
-    id: 192,
-    eventId: 1,
-    nom: "Belkacem",
-    prenom: "Nour",
-    email: "n_belkacem@esi.dz",
-    telephone: "+213 555 65 43 21",
-    education: "Design produit",
-    bio: "Conception centrée utilisateur, prototypage interactif sous Figma et design systems complets.",
-    cvUrl: "",
-    githubUrl: "",
-    competences: ["Figma", "UI/UX", "Design Systems", "Prototypage"],
-    projets: [],
-    finalStatus: "en_attente",
-    evaluations: [],
-  },
-  {
-    id: 193,
-    eventId: 1,
-    nom: "Moktefi",
-    prenom: "Ines",
-    email: "oi_moktefi@esi.dz",
-    telephone: "+213 555 11 22 33",
-    education: "1CS Ingénierie Logicielle",
-    bio: "Passionnée d'architectures logicielles, Next.js et PostgreSQL. Travail en équipe rigoureux.",
-    cvUrl: "",
-    githubUrl: "",
-    competences: ["TypeScript", "Next.js", "React", "PostgreSQL", "Docker"],
-    projets: [],
-    finalStatus: "en_attente",
-    evaluations: [],
-  },
-  {
-    id: 194,
-    eventId: 1,
-    nom: "Cherif",
-    prenom: "Amina",
-    email: "a_cherif@esi.dz",
-    telephone: "+213 555 44 55 66",
-    education: "M1 Data Science & IA",
-    bio: "Expérience en pipelines de données et dashboards interactifs en production.",
-    cvUrl: "",
-    githubUrl: "",
-    competences: ["Python", "SQL", "Docker", "FastAPI"],
-    projets: [],
-    finalStatus: "en_attente",
-    evaluations: [],
-  },
+type Decision = "accepter" | "rejeter" | "en_attente";
+const decisionLabels = { accepter: "Acceptée", rejeter: "Refusée", en_attente: "En attente" };
+const columns: Array<{ key: keyof CandidateDetail; label: string }> = [
+  { key: "email", label: "Email" },
+  { key: "telephone", label: "Téléphone" },
+  { key: "education", label: "Formation" },
+  { key: "competences", label: "Compétences" },
+  { key: "disponibilite", label: "Disponibilité" },
+  { key: "souhait", label: "Souhait" },
+  { key: "bio", label: "Réponse technique" },
+  { key: "motivation", label: "Motivation" },
+  { key: "cvUrl", label: "CV" },
+  { key: "githubUrl", label: "GitHub" },
+  { key: "responses", label: "Autres réponses" },
 ];
+const cellValue = (value: unknown): string => Array.isArray(value) ? value.map(cellValue).join(", ") : value && typeof value === "object" ? Object.entries(value).filter(([key]) => !CANDIDATE_FIELDS.includes(key)).map(([key, item]) => `${key} : ${typeof item === "object" ? JSON.stringify(item) : String(item)}`).join("\n") || "—" : value === null || value === undefined || value === "" ? "—" : String(value);
 
-interface SelectorCandidatesViewProps {
+const candidateName = (candidate: CandidateDetail) => [candidate.prenom, candidate.nom].filter(Boolean).join(" ") || `Candidature #${candidate.id}`;
+const hasContent = (candidate: CandidateDetail, key: keyof CandidateDetail) => {
+  if (key === "cvUrl" || key === "githubUrl") return Boolean(safeWebUrl(String(candidate[key] ?? "")));
+  const text = cellValue(candidate[key]).trim();
+  return text !== "" && text !== "—";
+};
+
+interface Props {
   eventId: number;
   eventName: string;
   initialCandidates?: CandidateDetail[];
+  initialCandidateId?: number;
   onEvaluationSuccess?: () => void;
+  mode?: "queue" | "history";
 }
 
-export function SelectorCandidatesView({
-  eventId,
-  eventName,
-  initialCandidates = [],
-  onEvaluationSuccess,
-}: SelectorCandidatesViewProps) {
+export function SelectorCandidatesView({ eventId, eventName, initialCandidates = [], initialCandidateId, onEvaluationSuccess, mode = "queue" }: Props) {
   const { user } = useAuth();
-  const [candidates, setCandidates] = useState<CandidateDetail[]>(initialCandidates);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(initialCandidates.length === 0);
+  const selectorType = user?.role === "SELECTOR_RH" ? "RH" : "Technique";
+  const needsEvaluation = (candidate: CandidateDetail) => mode === "history" ? candidate.evaluations.some((e) => e.selectorType === selectorType && e.decision) : !candidate.evaluations.some((e) => e.selectorType === selectorType && e.decision);
+  const [candidates, setCandidates] = useState(() => initialCandidates.filter(needsEvaluation));
+  const [selectedId, setSelectedId] = useState<number | undefined>(initialCandidateId ?? initialCandidates[0]?.id);
+  const [loading, setLoading] = useState(true);
+  const [closed, setClosed] = useState(false);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const saving = useRef(false);
+  const workspace = useRef<HTMLElement>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [visibleColumns, setVisibleColumns] = useState(columns.map((c) => c.key));
+  const evaluationOf = (candidate: CandidateDetail) => candidate.evaluations.find((e) => e.selectorType === selectorType);
 
-  // Load candidates if not provided
   useEffect(() => {
-    let isMounted = true;
-    if (initialCandidates.length > 0) {
-      setCandidates(initialCandidates);
-      setLoading(false);
-      return;
-    }
+    if (window.matchMedia?.("(max-width: 767px)").matches)
+      workspace.current?.scrollIntoView({ block: "start" });
+  }, [selectedId]);
 
-    async function fetchCandidates() {
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
       try {
-        setLoading(true);
-        const res = await fetch(`/api/events/${eventId}/candidates`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted) {
-            if (data.candidates && data.candidates.length > 0) {
-              setCandidates(data.candidates);
-              if (data.candidates.length >= 3) {
-                setCurrentIndex(2); // Match 3/8 position from Figma mockup
-              }
-            } else {
-              setCandidates(MOCK_SELECTOR_CANDIDATES);
-              setCurrentIndex(1); // Set Lina Mansouri active
-            }
-          }
-        } else {
-          if (isMounted) {
-            setCandidates(MOCK_SELECTOR_CANDIDATES);
-            setCurrentIndex(1);
-          }
-        }
+        const response = await fetch(`/api/events/${eventId}/candidates`, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Impossible de charger les candidatures.");
+        const data = await response.json();
+        const rows: CandidateDetail[] = (data.candidates ?? []).filter((candidate: CandidateDetail) => {
+          const reviewed = candidate.evaluations.some((e) => e.selectorType === selectorType && e.decision);
+          return mode === "history" ? reviewed : !reviewed;
+        });
+        if (controller.signal.aborted) return;
+        setCandidates(rows);
+        setClosed(data.eventStatus === "termine");
+        const selected = rows.find((c) => c.id === initialCandidateId) ?? rows[0];
+        setSelectedId(selected?.id);
+        setComment(selected?.evaluations.find((e) => e.selectorType === selectorType)?.comment ?? "");
       } catch (err) {
-        console.error("Failed to load candidates for selector view:", err);
-        if (isMounted) {
-          setCandidates(MOCK_SELECTOR_CANDIDATES);
-          setCurrentIndex(1);
-        }
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Erreur réseau.");
       } finally {
-        if (isMounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
+    void load();
+    return () => controller.abort();
+  }, [eventId, initialCandidateId, selectorType, mode]);
 
-    fetchCandidates();
-    return () => {
-      isMounted = false;
-    };
-  }, [eventId, initialCandidates]);
+  const filtered = candidates.filter((candidate) => {
+    const text = [candidate.prenom, candidate.nom, candidate.email, candidate.education].join(" ").toLowerCase();
+    return text.includes(query.toLowerCase());
+  });
+  const current = candidates.find((candidate) => candidate.id === selectedId);
+  const index = filtered.findIndex((candidate) => candidate.id === selectedId);
+  const evaluation = current ? evaluationOf(current) : undefined;
+  const remaining = candidates.filter((candidate) => !evaluationOf(candidate)?.decision).length;
+  const select = (candidate: CandidateDetail) => {
+    if (saving.current) return;
+    setSelectedId(candidate.id);
+    setComment(evaluationOf(candidate)?.comment ?? "");
+    setError("");
+    setNotice("");
+  };
+  const updateFilter = (nextQuery: string) => {
+    if (saving.current) return;
+    setQuery(nextQuery);
+    const next = candidates.find((candidate) => {
+      return [candidate.prenom, candidate.nom, candidate.email, candidate.education].join(" ").toLowerCase().includes(nextQuery.toLowerCase());
+    });
+    setSelectedId(next?.id);
+    setComment(next ? evaluationOf(next)?.comment ?? "" : "");
+    setNotice("");
+    setError("");
+  };
 
-  const total = candidates.length;
-  const current = candidates[currentIndex];
-  const prevCandidate = currentIndex > 0 ? candidates[currentIndex - 1] : null;
-  const nextCandidate = currentIndex < total - 1 ? candidates[currentIndex + 1] : null;
-
-  const handlePrev = useCallback(() => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-      setComment("");
-    }
-  }, [currentIndex]);
-
-  const handleNext = useCallback(() => {
-    if (currentIndex < total - 1) {
-      setCurrentIndex((prev) => prev + 1);
-      setComment("");
-    }
-  }, [currentIndex, total]);
-
-  // Keyboard navigation: Left Arrow / Right Arrow
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Avoid intercepting arrow keys if typing in a comment textarea/input
-      if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") {
-        return;
-      }
-      if (e.key === "ArrowLeft") {
-        handlePrev();
-      } else if (e.key === "ArrowRight") {
-        handleNext();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePrev, handleNext]);
-
-  // Decision submit handler
-  const handleDecision = async (decision: "accepter" | "refuser" | "en_attente") => {
-    if (!current || submitting) return;
+  const save = async (decision: Decision, candidate = current) => {
+    if (!candidate || saving.current || closed) return;
+    const candidateComment = candidate.id === selectedId ? comment : evaluationOf(candidate)?.comment ?? "";
+    setSelectedId(candidate.id);
+    setComment(candidateComment);
+    saving.current = true;
+    setSubmitting(true);
+    setError("");
+    setNotice("");
     try {
-      setSubmitting(true);
-      const selectorType = user?.role === "SELECTOR_RH" ? "RH" : "Technique";
-      const selectorName = user?.name || "Sélecteur";
-
-      const res = await fetch("/api/evaluations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          candidateId: current.id,
-          decision: decision === "refuser" ? "rejeter" : decision,
-          comment: comment.trim(),
-          selectorType,
-          selectorName,
-          userRole: user?.role,
-        }),
+      const response = await fetch("/api/evaluations", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidateId: candidate.id, decision, comment: candidateComment.trim() }),
       });
-
-      if (res.ok) {
-        onEvaluationSuccess?.();
-        // Advance to next candidate if available
-        if (currentIndex < total - 1) {
-          handleNext();
-        }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Évaluation non enregistrée.");
+      const savedIndex = filtered.findIndex((row) => row.id === candidate.id);
+      const nextRows = filtered.filter((row) => row.id !== candidate.id);
+      const next = nextRows[Math.min(Math.max(savedIndex, 0), nextRows.length - 1)];
+      if (mode === "queue") {
+        setCandidates((rows) => rows.filter((row) => row.id !== candidate.id));
+        setSelectedId(next?.id);
+        setComment(next ? evaluationOf(next)?.comment ?? "" : "");
+      } else {
+        const saved = data.evaluation;
+        setCandidates((rows) => rows.map((row) => row.id !== candidate.id ? row : { ...row, evaluations: [
+          ...row.evaluations.filter((e) => e.selectorType !== selectorType),
+          { id: saved.id, selectorName: user?.name ?? "", selectorType, decision: saved.decision, comment: saved.comment ?? "", evaluatedAt: saved.evaluatedAt,
+            history: [{ id: -Date.now(), previousDecision: evaluationOf(candidate)?.decision ?? null, newDecision: saved.decision, previousComment: evaluationOf(candidate)?.comment ?? null, newComment: saved.comment, modifiedAt: saved.evaluatedAt }, ...(evaluationOf(candidate)?.history ?? [])] },
+        ] }));
       }
+      setNotice(`${decisionLabels[decision]} · Décision enregistrée`);
+      onEvaluationSuccess?.();
     } catch (err) {
-      console.error("Evaluation error:", err);
+      setError(err instanceof Error ? err.message : "Erreur réseau. Réessayez.");
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className={styles.emptyState}>
-        <div
-          style={{
-            width: "36px",
-            height: "36px",
-            border: "3px solid #E5E7EB",
-            borderTopColor: "var(--color-primary-teal, #02A9A2)",
-            borderRadius: "50%",
-            animation: "spin 1s linear infinite",
-            margin: "0 auto 12px auto",
-          }}
-        />
-        <p className={styles.emptyText}>Chargement des candidatures...</p>
-      </div>
-    );
-  }
+  if (loading) return <p className={styles.loading} role="status">Chargement des candidatures…</p>;
 
-  if (total === 0 || !current) {
-    return (
-      <div className={styles.emptyState}>
-        <h2 className={styles.emptyTitle}>Aucune candidature à traiter</h2>
-        <p className={styles.emptyText}>
-          Toutes les candidatures ont été évaluées pour cet événement.
-        </p>
-      </div>
-    );
-  }
+  const availableColumns = columns.filter((column) => candidates.some((candidate) => hasContent(candidate, column.key)));
+  const shownColumns = availableColumns.filter((column) => visibleColumns.includes(column.key));
+  const actions = (candidate = current) => {
+    const decision = candidate ? evaluationOf(candidate)?.decision : null;
+    return <div className={styles.decisionButtons} aria-label={candidate ? `Décision pour ${candidateName(candidate)}` : "Votre décision"} onClick={(e) => e.stopPropagation()}>
+      <button type="button" className={styles.pending} disabled={!candidate || submitting || closed} aria-pressed={decision === "en_attente"} onClick={() => void save("en_attente", candidate)}>En attente</button>
+      <button type="button" className={styles.reject} disabled={!candidate || submitting || closed} aria-pressed={decision === "rejeter"} onClick={() => void save("rejeter", candidate)}>Refuser</button>
+      <button type="button" className={styles.accept} disabled={!candidate || submitting || closed} aria-pressed={decision === "accepter"} onClick={() => void save("accepter", candidate)}>Accepter</button>
+    </div>;
+  };
 
-  // Extract fields from DB with fallbacks matching Figma mockups
-  const initials = `${current.prenom?.[0] || ""}${current.nom?.[0] || ""}`.toUpperCase() || "CA";
-  const fullName = `${current.prenom || ""} ${current.nom || ""}`.trim() || "Candidat";
-  const dossierNum = `#TC-${190 + current.id}`;
-  const subTitle = current.education
-    ? `${current.education.split("-")[0].trim()} · Dossier ${dossierNum}`
-    : `Développement web · Dossier ${dossierNum}`;
-
-  // Derived or extraData fields
-  const niveau = current.education || "L3 Informatique";
-  const disponibilite = "Immédiate";
-  const souhait = user?.role === "SELECTOR_RH" ? "Soft Skills" : "Backend";
-
-  const competencesList = current.competences && current.competences.length > 0
-    ? current.competences.slice(0, 5)
-    : ["React", "Node.js", "PostgreSQL", "Docker"];
-
-  const reponseTechnique = current.bio || "J'ai construit une API REST avec authentification JWT pour un projet scolaire, déployée avec Docker.";
-  const motivationText = "Contribuer à un produit utile et progresser au contact d'une équipe exigeante.";
-
-  // Pending count
-  const pendingCount = candidates.filter((c) => c.finalStatus === "en_attente").length || total;
-
-  return (
-    <div className={styles.container}>
-      {/* Header */}
-      <div className={styles.headerRow}>
-        <div className={styles.headerLeft}>
-          <span className={styles.breadcrumb}>
-            {eventName} / MES CANDIDATURES
-          </span>
-          <h1 className={styles.pageTitle}>Évaluer les candidatures</h1>
-        </div>
-
-        <div className={styles.badgePending}>
-          <span className={styles.badgeDot} />
-          <span>{pendingCount} candidatures à traiter</span>
-        </div>
-      </div>
-
-      {/* Carousel Stage */}
-      <div className={styles.carouselStage}>
-        {/* Left Side Peek Card (Desktop) */}
-        {prevCandidate && (
-          <div
-            className={`${styles.sideCard} ${styles.sideCardLeft}`}
-            onClick={handlePrev}
-            role="button"
-            tabIndex={0}
-            aria-label="Candidature précédente"
-          >
-            <div className={styles.sideDashes}>
-              <span className={styles.sideDash} />
-              <span className={styles.sideDash} />
-              <span className={styles.sideDash} />
-            </div>
-            <div className={styles.sideAvatar}>
-              {`${prevCandidate.prenom?.[0] || ""}${prevCandidate.nom?.[0] || ""}`.toUpperCase()}
-            </div>
-            <div className={styles.sideName}>
-              {`${prevCandidate.prenom || ""} ${prevCandidate.nom || ""}`.trim()}
-            </div>
-            <div className={styles.sideSub}>
-              {prevCandidate.education?.split("-")[0]?.trim() || "Data & IA"} · Dossier #TC-{190 + prevCandidate.id}
-            </div>
-          </div>
-        )}
-
-        {/* Navigation Arrow Left (Desktop) */}
-        {prevCandidate && (
-          <button
-            type="button"
-            className={styles.navArrowLeft}
-            onClick={handlePrev}
-            aria-label="Précédent"
-          >
-            <ChevronLeftIcon />
-          </button>
-        )}
-
-        {/* Center Active Story Card */}
-        <div className={styles.activeCard}>
-          {/* Top Segmented Story Progress */}
-          <div className={styles.storySegments}>
-            {Array.from({ length: total }).map((_, idx) => (
-              <div
-                key={idx}
-                className={`${styles.storySegment} ${
-                  idx <= currentIndex ? styles.storySegmentActive : ""
-                }`}
-              />
-            ))}
-          </div>
-
-          {/* Mobile Subheader */}
-          <div className={styles.mobileSubHeader}>
-            <span>ETIC · {eventName}</span>
-            <span>CANDIDATURES</span>
-          </div>
-
-          {/* Candidate Profile Header */}
-          <div className={styles.candidateHeader}>
-            <div className={styles.avatarCircle}>{initials}</div>
-            <div className={styles.candidateMeta}>
-              <h2 className={styles.candidateName}>{fullName}</h2>
-              <p className={styles.candidateSub}>{subTitle}</p>
-            </div>
-            <div className={styles.counterPill}>
-              {currentIndex + 1} / {total}
-            </div>
-          </div>
-
-          {/* 3 Quick Badges */}
-          <div className={styles.statsRow}>
-            <div className={styles.statBadge}>
-              <span className={styles.statLabel}>Niveau</span>
-              <span className={styles.statValue}>{niveau}</span>
-            </div>
-            <div className={styles.statBadge}>
-              <span className={styles.statLabel}>Disponibilité</span>
-              <span className={styles.statValue}>{disponibilite}</span>
-            </div>
-            <div className={styles.statBadge}>
-              <span className={styles.statLabel}>Souhait</span>
-              <span className={styles.statValue}>{souhait}</span>
-            </div>
-          </div>
-
-          {/* Section: Compétences & Réponse Technique */}
-          <div className={styles.sectionBox}>
-            <div className={styles.sectionHeaderRow}>
-              <span className={styles.sectionTitle}>Compétences</span>
-              <span className={styles.codeIconTag}>&lt;/&gt;</span>
-            </div>
-            <div className={styles.skillsList}>
-              {competencesList.map((skill, idx) => (
-                <span key={idx} className={styles.skillPill}>
-                  {skill}
-                </span>
-              ))}
-            </div>
-
-            <span className={styles.subSectionLabel}>Réponse technique</span>
-            <p className={styles.quoteText}>
-              &ldquo;{reponseTechnique}&rdquo;
-            </p>
-          </div>
-
-          {/* Section: Motivation */}
-          <div className={styles.motivationBox}>
-            <div className={styles.quoteIconArea}>
-              <QuoteIcon />
-            </div>
-            <div className={styles.motivationContent}>
-              <span className={styles.sectionTitle}>Motivation</span>
-              <p className={styles.motivationText}>{motivationText}</p>
-            </div>
-          </div>
-
-          {/* Section: Commentaire (Optionnel) */}
-          <div className={styles.commentBox}>
-            <div className={styles.commentHeader}>
-              <MessageSquareIcon />
-              <span className={styles.sectionTitle}>Commentaire · Optionnel</span>
-            </div>
-            <input
-              type="text"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Ajouter une note pour justifier votre décision..."
-              className={styles.commentInput}
-            />
-          </div>
-
-          {/* Mobile Navigation Pills */}
-          <div className={styles.mobileNavPills}>
-            <button
-              type="button"
-              className={styles.mobileNavPill}
-              onClick={handlePrev}
-              disabled={!prevCandidate}
-              style={{ opacity: prevCandidate ? 1 : 0.4 }}
-            >
-              <span>‹</span>
-              <span>PRÉCÉDENTE</span>
-              {prevCandidate && (
-                <span style={{ fontWeight: 500, fontSize: "10px" }}>
-                  {prevCandidate.prenom}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              className={styles.mobileNavPill}
-              onClick={handleNext}
-              disabled={!nextCandidate}
-              style={{ opacity: nextCandidate ? 1 : 0.4 }}
-            >
-              <span>SUIVANTE</span>
-              {nextCandidate && (
-                <span style={{ fontWeight: 500, fontSize: "10px" }}>
-                  {nextCandidate.prenom}
-                </span>
-              )}
-              <span>›</span>
-            </button>
-          </div>
-
-          {/* Bottom Decision Action Area */}
-          <div className={styles.decisionArea}>
-            <div className={styles.decisionHeader}>
-              <span className={styles.decisionTitle}>Votre décision</span>
-              <span className={styles.decisionSubtitle}>Prête à être évaluée</span>
-            </div>
-
-            <div className={styles.decisionButtons}>
-              <button
-                type="button"
-                className={styles.btnPending}
-                onClick={() => handleDecision("en_attente")}
-                disabled={submitting}
-              >
-                <ClockIcon width={14} height={14} />
-                <span>En attente</span>
-              </button>
-
-              <button
-                type="button"
-                className={styles.btnReject}
-                onClick={() => handleDecision("refuser")}
-                disabled={submitting}
-              >
-                <XIcon width={14} height={14} />
-                <span>Refuser</span>
-              </button>
-
-              <button
-                type="button"
-                className={styles.btnAccept}
-                onClick={() => handleDecision("accepter")}
-                disabled={submitting}
-              >
-                <CheckIcon width={14} height={14} />
-                <span>Accepter</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation Arrow Right (Desktop) */}
-        {nextCandidate && (
-          <button
-            type="button"
-            className={styles.navArrowRight}
-            onClick={handleNext}
-            aria-label="Suivant"
-          >
-            <ChevronRightIcon />
-          </button>
-        )}
-
-        {/* Right Side Peek Card (Desktop) */}
-        {nextCandidate && (
-          <div
-            className={`${styles.sideCard} ${styles.sideCardRight}`}
-            onClick={handleNext}
-            role="button"
-            tabIndex={0}
-            aria-label="Candidature suivante"
-          >
-            <div className={styles.sideDashes}>
-              <span className={styles.sideDash} />
-              <span className={styles.sideDash} />
-              <span className={styles.sideDash} />
-            </div>
-            <div className={styles.sideAvatar}>
-              {`${nextCandidate.prenom?.[0] || ""}${nextCandidate.nom?.[0] || ""}`.toUpperCase()}
-            </div>
-            <div className={styles.sideName}>
-              {`${nextCandidate.prenom || ""} ${nextCandidate.nom || ""}`.trim()}
-            </div>
-            <div className={styles.sideSub}>
-              {nextCandidate.education?.split("-")[0]?.trim() || "Design produit"} · Dossier #TC-{190 + nextCandidate.id}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Keyboard helper hint */}
-      <div className={styles.keyboardHint}>
-        <span>Utilisez ← → pour parcourir</span>
-      </div>
+  return <section ref={workspace} className={styles.workspace} aria-label="Sélection des candidatures">
+    <header className={styles.toolbar}>
+      <div><Link className={styles.back} href={`/events/${eventId}`}>← {eventName}</Link>
+        <h1>{mode === "history" ? "Mes évaluations" : "Mes candidatures"} <span>{candidates.length}</span></h1>
+        <p>{closed ? "Événement clôturé · Lecture seule" : mode === "history" ? "Consultez ou modifiez vos évaluations enregistrées" : `${remaining} non évaluées · Décidez à droite de chaque ligne`}</p><Link href={`/events/${eventId}/${mode === "history" ? "candidatures" : "evaluations"}`}>{mode === "history" ? "Candidatures à évaluer" : "Mes évaluations enregistrées"}</Link></div>
+    </header>
+    <div className={styles.feedback} aria-live="polite">
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {notice && <p role="status" className={styles.success}>{notice}</p>}
+      {submitting && <p role="status">Enregistrement…</p>}
     </div>
-  );
+    <div className={styles.sheetControls}>
+      <input disabled={submitting} aria-label="Rechercher une candidature" placeholder="Rechercher un nom, email…" value={query} onChange={(e) => updateFilter(e.target.value)} />
+      <details className={styles.columns}><summary>Colonnes</summary><fieldset><legend>Colonnes visibles</legend>{availableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={(e) => setVisibleColumns((keys) => e.target.checked ? [...keys, column.key] : keys.filter((key) => key !== column.key))} />{column.label}</label>)}</fieldset></details>
+    </div>
+    <div className={styles.sheet}>
+      <table aria-label="Candidatures attribuées">
+        <thead><tr><th scope="col">#</th><th scope="col">Candidat</th>{shownColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}<th scope="col">Ma décision</th></tr></thead>
+        <tbody>{filtered.map((candidate, row) => {
+          const decision = evaluationOf(candidate)?.decision;
+          return <tr key={candidate.id} className={candidate.id === selectedId ? styles.selected : ""} aria-selected={candidate.id === selectedId} onClick={() => select(candidate)}>
+            <td>{row + 1}</td><th scope="row"><button disabled={submitting} onClick={(e) => { e.stopPropagation(); select(candidate); }} aria-label={`Sélectionner ${candidateName(candidate)}`}>{candidateName(candidate)}</button><small>#{candidate.id}</small></th>
+            {shownColumns.map((column) => <td key={column.key}>{(column.key === "cvUrl" || column.key === "githubUrl") && safeWebUrl(String(candidate[column.key] ?? "")) ? <a target="_blank" rel="noreferrer" href={safeWebUrl(String(candidate[column.key]))!}>{column.label}</a> : <span className={styles.cellText} title={cellValue(candidate[column.key])}>{cellValue(candidate[column.key])}</span>}</td>)}
+            <td className={styles.rowDecision}><span className={styles[decision ?? "unreviewed"]}>{decision ? decisionLabels[decision] : "Non évaluée"}</span>{actions(candidate)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!!candidates.length && !filtered.length && <p className={styles.empty}>Aucune candidature ne correspond à cette recherche.</p>}
+    </div>
+    {current && <article className={styles.candidateCard}>
+      <header className={styles.cardHeader}><Link href={`/events/${eventId}`} aria-label="Retour à l’événement">←</Link><span>{index >= 0 ? index + 1 : "—"} / {filtered.length}</span><span className={styles[evaluation?.decision ?? "unreviewed"]}>{evaluation?.decision ? decisionLabels[evaluation.decision] : "Non évaluée"}</span></header>
+      <div className={styles.cardIdentity}><div className={styles.avatar}>{current.prenom[0]}{current.nom[0]}</div><div><h2>{candidateName(current)}</h2><p>Dossier #{current.id} · {current.education || "Formation non renseignée"}</p></div></div>
+      <dl>{columns.filter((column) => hasContent(current, column.key)).map((column) => <div key={column.key}><dt>{column.label}</dt><dd>{(column.key === "cvUrl" || column.key === "githubUrl") && safeWebUrl(String(current[column.key] ?? "")) ? <a target="_blank" rel="noreferrer" href={safeWebUrl(String(current[column.key]))!}>Ouvrir {column.label}</a> : cellValue(current[column.key])}</dd></div>)}</dl>
+      {current.projets.length > 0 && <section><h3>Projets</h3>{current.projets.map((project, i) => <p key={i}>{project.title} — {project.description}</p>)}</section>}
+    </article>}
+    {current && <div className={styles.note}><label htmlFor="evaluation-comment">Commentaire pour {current.prenom || candidateName(current)}</label><textarea id="evaluation-comment" disabled={submitting || closed} value={comment} maxLength={10000} onChange={(e) => setComment(e.target.value)} placeholder="Justifiez votre décision (optionnel)…" /></div>}
+    {mode === "history" && current && <details className={styles.note}><summary>Historique des décisions et commentaires</summary>{evaluation?.history?.map((entry) => <p key={entry.id}>{new Date(entry.modifiedAt).toLocaleString("fr-FR")} · {entry.previousDecision || "Sans décision"} → {entry.newDecision} · {entry.previousComment || "Sans commentaire"} → {entry.newComment || "Sans commentaire"}</p>)}</details>}
+    {!candidates.length && <div className={styles.empty}><p>{mode === "history" ? "Aucune évaluation enregistrée." : "Toutes vos candidatures ont été évaluées."}</p><Link href={`/events/${eventId}`}>Retour au tableau de bord</Link></div>}
+    {current && <footer className={styles.mobileActions}>
+      <div className={styles.navigation}><button disabled={index <= 0 || submitting} onClick={() => select(filtered[index - 1])}>← Précédente</button><span>{index >= 0 ? index + 1 : "—"} / {filtered.length}</span><button disabled={index < 0 || index >= filtered.length - 1 || submitting} onClick={() => select(filtered[index + 1])}>Suivante →</button></div>
+      {actions()}
+    </footer>}
+  </section>;
 }

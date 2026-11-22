@@ -1,0 +1,25 @@
+
+> platform_selection@0.1.0 validate
+> npm run typecheck && npm run lint && npm test
+
+
+> platform_selection@0.1.0 typecheck
+> tsc --noEmit
+
+
+> platform_selection@0.1.0 lint
+> eslint
+
+
+> platform_selection@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /home/bahaa/platforme-selection
+
+
+ Test Files  7 passed | 1 skipped (8)
+      Tests  49 passed | 18 skipped (67)
+   Start at  20:18:10
+   Duration  1.78s (transform 581ms, setup 0ms, import 1.61s, tests 951ms, environment 3.69s)
+

@@ -115,7 +115,7 @@ export default function SelectorDetailPage({ params }: SelectorDetailPageProps) 
   };
 
   return (
-    <DashboardLayout>
+    <DashboardLayout hideSearch>
       {() => (
         <div className={dashStyles.mainCard}>
           {loading ? (

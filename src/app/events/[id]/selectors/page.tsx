@@ -38,7 +38,7 @@ interface SelectorItem {
 
 export default function SelectorsPage({ params }: SelectorsPageProps) {
   const resolvedParams = use(params);
-  const eventId = parseInt(resolvedParams.id, 10) || 1;
+  const eventId = Number(resolvedParams.id);
 
   const [selectors, setSelectors] = useState<SelectorItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +48,9 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // In-app confirmation dialog state
-  const [omittingSelector, setOmittingSelector] = useState<SelectorItem | null>(null);
+  const [omittingSelector, setOmittingSelector] = useState<SelectorItem | null>(
+    null,
+  );
   const [omitLoading, setOmitLoading] = useState(false);
 
   // Success toast notification state
@@ -70,7 +72,7 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
     try {
       const res = await fetch(
         `/api/events/${eventId}/selectors/${omittingSelector.id}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
       if (res.ok) {
         const selectorName =
@@ -237,18 +239,28 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
                     margin: "0 auto 12px auto",
                   }}
                 />
-                <p style={{ color: "#6B7280", fontSize: "14px", fontWeight: 500 }}>
+                <p
+                  style={{
+                    color: "#6B7280",
+                    fontSize: "14px",
+                    fontWeight: 500,
+                  }}
+                >
                   Chargement des sélecteurs de l&apos;événement...
                 </p>
               </div>
             ) : error ? (
               <div className={tableStyles.emptyCard}>
-                <div className={tableStyles.emptyTitle}>Erreur de chargement</div>
+                <div className={tableStyles.emptyTitle}>
+                  Erreur de chargement
+                </div>
                 <div className={tableStyles.emptySubtitle}>{error}</div>
               </div>
             ) : filtered.length === 0 ? (
               <div className={tableStyles.emptyCard}>
-                <div className={tableStyles.emptyTitle}>Aucun sélecteur actif</div>
+                <div className={tableStyles.emptyTitle}>
+                  Aucun sélecteur actif
+                </div>
                 <div className={tableStyles.emptySubtitle}>
                   {searchQuery
                     ? "Aucun sélecteur ne correspond à votre recherche."
@@ -258,187 +270,202 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
             ) : (
               <>
                 <div className={tableStyles.tableWrapper}>
-                <table className={tableStyles.table}>
-                  <thead className={tableStyles.thead}>
-                    <tr>
-                      <th style={{ width: "24%" }}>Sélecteur</th>
-                      <th style={{ width: "24%" }}>Email</th>
-                      <th style={{ width: "10%" }}>Rôle</th>
-                      <th style={{ width: "10%" }}>Statut</th>
-                      <th style={{ width: "20%" }}>Candidats évalués</th>
-                      <th style={{ width: "12%", textAlign: "right" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className={tableStyles.tbody}>
-                    {filtered.map((sel) => (
-                      <tr key={sel.id}>
-                        {/* Column 1: Nom complet + Avatar */}
-                        <td>
-                          <div className={tableStyles.selectorProfile}>
+                  <table className={tableStyles.table}>
+                    <thead className={tableStyles.thead}>
+                      <tr>
+                        <th style={{ width: "24%" }}>Sélecteur</th>
+                        <th style={{ width: "24%" }}>Email</th>
+                        <th style={{ width: "10%" }}>Rôle</th>
+                        <th style={{ width: "10%" }}>Statut</th>
+                        <th style={{ width: "20%" }}>Candidats évalués</th>
+                        <th style={{ width: "12%", textAlign: "right" }}>
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className={tableStyles.tbody}>
+                      {filtered.map((sel) => (
+                        <tr key={sel.id}>
+                          {/* Column 1: Nom complet + Avatar */}
+                          <td>
+                            <div className={tableStyles.selectorProfile}>
+                              <div className={tableStyles.avatar}>
+                                {getInitials(sel.user.fullName, sel.user.email)}
+                              </div>
+                              <span className={tableStyles.name}>
+                                {sel.user.fullName || sel.user.email}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Column 2: Email */}
+                          <td>
+                            <span className={tableStyles.email}>
+                              {sel.user.email}
+                            </span>
+                          </td>
+
+                          {/* Column 3: Rôle */}
+                          <td>
+                            <span
+                              className={
+                                sel.selectorType === "RH"
+                                  ? tableStyles.roleBadgeRh
+                                  : tableStyles.roleBadgeDev
+                              }
+                            >
+                              {sel.selectorType === "RH" ? "RH" : "DEV"}
+                            </span>
+                          </td>
+
+                          {/* Column 4: Statut */}
+                          <td>
+                            <span className={tableStyles.statusActive}>
+                              Actif
+                            </span>
+                          </td>
+
+                          {/* Column 5: Candidats évalués (ex: 0 / 20) */}
+                          <td>
+                            <div className={tableStyles.reviewProgress}>
+                              <div className={tableStyles.reviewCount}>
+                                <span className={tableStyles.reviewedNumber}>
+                                  {sel.reviewedCount ?? 0}
+                                </span>
+                                <span className={tableStyles.separator}>/</span>
+                                <span className={tableStyles.assignedNumber}>
+                                  {sel.assignedCount ?? 20}
+                                </span>
+                              </div>
+                              <div className={tableStyles.progressBarTrack}>
+                                <div
+                                  className={`${tableStyles.progressBarFill} ${
+                                    (sel.reviewedCount ?? 0) >=
+                                      (sel.assignedCount ?? 20) &&
+                                    (sel.assignedCount ?? 20) > 0
+                                      ? tableStyles.progressBarFillComplete
+                                      : ""
+                                  }`}
+                                  style={{
+                                    width: `${Math.min(
+                                      100,
+                                      Math.round(
+                                        ((sel.reviewedCount ?? 0) /
+                                          Math.max(
+                                            1,
+                                            sel.assignedCount ?? 20,
+                                          )) *
+                                          100,
+                                      ),
+                                    )}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Column 6: Action Omettre */}
+                          <td>
+                            <div className={tableStyles.actionGroup}>
+                              <button
+                                type="button"
+                                className={tableStyles.omitButton}
+                                onClick={() => setOmittingSelector(sel)}
+                                title="Omettre ce sélecteur de l'événement"
+                              >
+                                Omettre
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card View (Replaces horizontal table scroll on phones) */}
+                <div className={tableStyles.mobileSelectorsList}>
+                  {filtered.map((sel) => {
+                    const reviewed = sel.reviewedCount ?? 0;
+                    const assigned = sel.assignedCount ?? 20;
+                    const pct = Math.min(
+                      100,
+                      Math.round((reviewed / Math.max(1, assigned)) * 100),
+                    );
+
+                    return (
+                      <div
+                        key={sel.id}
+                        className={tableStyles.mobileSelectorCard}
+                      >
+                        <div className={tableStyles.mobileCardHeader}>
+                          <div className={tableStyles.mobileProfile}>
                             <div className={tableStyles.avatar}>
                               {getInitials(sel.user.fullName, sel.user.email)}
                             </div>
-                            <span className={tableStyles.name}>
-                              {sel.user.fullName || sel.user.email}
+                            <div className={tableStyles.mobileInfo}>
+                              <span className={tableStyles.name}>
+                                {sel.user.fullName || sel.user.email}
+                              </span>
+                              <span className={tableStyles.email}>
+                                {sel.user.email}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className={tableStyles.mobileBadges}>
+                            <span
+                              className={
+                                sel.selectorType === "RH"
+                                  ? tableStyles.roleBadgeRh
+                                  : tableStyles.roleBadgeDev
+                              }
+                            >
+                              {sel.selectorType === "RH" ? "RH" : "DEV"}
                             </span>
                           </div>
-                        </td>
+                        </div>
 
-                        {/* Column 2: Email */}
-                        <td>
-                          <span className={tableStyles.email}>{sel.user.email}</span>
-                        </td>
+                        <div className={tableStyles.mobileProgressSection}>
+                          <div className={tableStyles.mobileProgressHeader}>
+                            <span className={tableStyles.mobileProgressLabel}>
+                              Candidats évalués
+                            </span>
+                            <span className={tableStyles.reviewedNumber}>
+                              {reviewed} / {assigned}
+                            </span>
+                          </div>
+                          <div className={tableStyles.progressBarTrack}>
+                            <div
+                              className={`${tableStyles.progressBarFill} ${
+                                reviewed >= assigned && assigned > 0
+                                  ? tableStyles.progressBarFillComplete
+                                  : ""
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
 
-                        {/* Column 3: Rôle */}
-                        <td>
-                          <span
-                            className={
-                              sel.selectorType === "RH"
-                                ? tableStyles.roleBadgeRh
-                                : tableStyles.roleBadgeDev
-                            }
-                          >
-                            {sel.selectorType === "RH" ? "RH" : "DEV"}
-                          </span>
-                        </td>
-
-                        {/* Column 4: Statut */}
-                        <td>
+                        <div className={tableStyles.mobileCardFooter}>
                           <span className={tableStyles.statusActive}>
                             Actif
                           </span>
-                        </td>
-
-                        {/* Column 5: Candidats évalués (ex: 0 / 20) */}
-                        <td>
-                          <div className={tableStyles.reviewProgress}>
-                            <div className={tableStyles.reviewCount}>
-                              <span className={tableStyles.reviewedNumber}>
-                                {sel.reviewedCount ?? 0}
-                              </span>
-                              <span className={tableStyles.separator}>/</span>
-                              <span className={tableStyles.assignedNumber}>
-                                {sel.assignedCount ?? 20}
-                              </span>
-                            </div>
-                            <div className={tableStyles.progressBarTrack}>
-                              <div
-                                className={`${tableStyles.progressBarFill} ${
-                                  (sel.reviewedCount ?? 0) >= (sel.assignedCount ?? 20) &&
-                                  (sel.assignedCount ?? 20) > 0
-                                    ? tableStyles.progressBarFillComplete
-                                    : ""
-                                }`}
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    Math.round(
-                                      ((sel.reviewedCount ?? 0) /
-                                        Math.max(1, sel.assignedCount ?? 20)) *
-                                        100,
-                                    ),
-                                  )}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Column 6: Action Omettre */}
-                        <td>
-                          <div className={tableStyles.actionGroup}>
-                            <button
-                              type="button"
-                              className={tableStyles.omitButton}
-                              onClick={() => setOmittingSelector(sel)}
-                              title="Omettre ce sélecteur de l'événement"
-                            >
-                              Omettre
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card View (Replaces horizontal table scroll on phones) */}
-              <div className={tableStyles.mobileSelectorsList}>
-                {filtered.map((sel) => {
-                  const reviewed = sel.reviewedCount ?? 0;
-                  const assigned = sel.assignedCount ?? 20;
-                  const pct = Math.min(
-                    100,
-                    Math.round((reviewed / Math.max(1, assigned)) * 100)
-                  );
-
-                  return (
-                    <div key={sel.id} className={tableStyles.mobileSelectorCard}>
-                      <div className={tableStyles.mobileCardHeader}>
-                        <div className={tableStyles.mobileProfile}>
-                          <div className={tableStyles.avatar}>
-                            {getInitials(sel.user.fullName, sel.user.email)}
-                          </div>
-                          <div className={tableStyles.mobileInfo}>
-                            <span className={tableStyles.name}>
-                              {sel.user.fullName || sel.user.email}
-                            </span>
-                            <span className={tableStyles.email}>{sel.user.email}</span>
-                          </div>
-                        </div>
-
-                        <div className={tableStyles.mobileBadges}>
-                          <span
-                            className={
-                              sel.selectorType === "RH"
-                                ? tableStyles.roleBadgeRh
-                                : tableStyles.roleBadgeDev
-                            }
+                          <button
+                            type="button"
+                            className={tableStyles.omitButton}
+                            onClick={() => setOmittingSelector(sel)}
+                            title="Omettre ce sélecteur de l'événement"
                           >
-                            {sel.selectorType === "RH" ? "RH" : "DEV"}
-                          </span>
+                            Omettre
+                          </button>
                         </div>
                       </div>
-
-                      <div className={tableStyles.mobileProgressSection}>
-                        <div className={tableStyles.mobileProgressHeader}>
-                          <span className={tableStyles.mobileProgressLabel}>
-                            Candidats évalués
-                          </span>
-                          <span className={tableStyles.reviewedNumber}>
-                            {reviewed} / {assigned}
-                          </span>
-                        </div>
-                        <div className={tableStyles.progressBarTrack}>
-                          <div
-                            className={`${tableStyles.progressBarFill} ${
-                              reviewed >= assigned && assigned > 0
-                                ? tableStyles.progressBarFillComplete
-                                : ""
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className={tableStyles.mobileCardFooter}>
-                        <span className={tableStyles.statusActive}>Actif</span>
-                        <button
-                          type="button"
-                          className={tableStyles.omitButton}
-                          onClick={() => setOmittingSelector(sel)}
-                          title="Omettre ce sélecteur de l'événement"
-                        >
-                          Omettre
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
             {/* In-app Omit Confirmation Modal */}
             {omittingSelector && (
@@ -463,14 +490,16 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
                   <p className={tableStyles.confirmMessage}>
                     Êtes-vous sûr de vouloir omettre{" "}
                     <strong>
-                      {omittingSelector.user.fullName || omittingSelector.user.email}
+                      {omittingSelector.user.fullName ||
+                        omittingSelector.user.email}
                     </strong>{" "}
                     ({omittingSelector.user.email}) de cet événement ?
                   </p>
 
                   <div className={tableStyles.confirmWarningBox}>
-                    Ce sélecteur sera retiré immédiatement de cet événement. Vous
-                    pourrez toujours le rajouter plus tard via le bouton « ADD SELECTOR ».
+                    Ce sélecteur sera retiré immédiatement de cet événement.
+                    Vous pourrez toujours le rajouter plus tard via le bouton «
+                    ADD SELECTOR ».
                   </div>
 
                   <div className={tableStyles.confirmActions}>
@@ -488,7 +517,9 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
                       onClick={handleConfirmOmit}
                       disabled={omitLoading}
                     >
-                      {omitLoading ? "Retrait en cours..." : "Omettre de l'événement"}
+                      {omitLoading
+                        ? "Retrait en cours..."
+                        : "Omettre de l'événement"}
                     </button>
                   </div>
                 </div>
@@ -500,7 +531,9 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
               <AddSelectorModal
                 eventId={eventId}
                 existingSelectorUserIds={selectors.map((s) => s.user.id)}
-                existingSelectorEmails={selectors.map((s) => s.user.email.toLowerCase())}
+                existingSelectorEmails={selectors.map((s) =>
+                  s.user.email.toLowerCase(),
+                )}
                 onClose={() => setShowAddModal(false)}
                 onSelectorAdded={() => {
                   setToastMessage("✓ Sélecteur ajouté avec succès.");

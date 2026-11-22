@@ -1,0 +1,73 @@
+
+> platform_selection@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+- Environments: .env
+✓ Running next.config.ts took 21ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1284ms
+  Running TypeScript ...
+  Finished TypeScript in 3.1s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/26) ...
+  Generating static pages using 11 workers (6/26) 
+  Generating static pages using 11 workers (12/26) 
+  Generating static pages using 11 workers (19/26) 
+✓ Generating static pages using 11 workers (26/26) in 296ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin/history
+├ ○ /admin/users
+├ ƒ /api/auth/dev-role
+├ ƒ /api/auth/google
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/candidates/[candidateId]
+├ ƒ /api/candidates/[candidateId]/decision
+├ ƒ /api/candidates/import
+├ ƒ /api/evaluations
+├ ƒ /api/event-comments
+├ ƒ /api/events
+├ ƒ /api/events/[id]
+├ ƒ /api/events/[id]/assignments
+├ ƒ /api/events/[id]/candidates
+├ ƒ /api/events/[id]/candidates-paginated
+├ ƒ /api/events/[id]/close
+├ ƒ /api/events/[id]/configuration
+├ ƒ /api/events/[id]/export
+├ ƒ /api/events/[id]/selectors
+├ ƒ /api/events/[id]/selectors/[selectorId]
+├ ƒ /api/history
+├ ƒ /api/logs
+├ ƒ /api/selectors
+├ ƒ /api/selectors/[id]
+├ ƒ /api/users
+├ ƒ /api/users/[userId]
+├ ○ /dev/api-tester
+├ ○ /events
+├ ƒ /events/[id]
+├ ƒ /events/[id]/candidatures
+├ ƒ /events/[id]/candidatures/[candidateId]
+├ ƒ /events/[id]/candidatures/decisions
+├ ƒ /events/[id]/candidatures/to-review
+├ ƒ /events/[id]/evaluations
+├ ƒ /events/[id]/selectors
+├ ○ /history
+├ ○ /login
+├ ○ /logs
+├ ○ /my-evaluations
+├ ○ /selectors
+├ ƒ /selectors/[id]
+└ ○ /users
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

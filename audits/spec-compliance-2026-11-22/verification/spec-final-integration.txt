@@ -1,0 +1,13 @@
+
+> platform_selection@0.1.0 test:integration
+> vitest run src/__tests__/integration.test.ts
+
+
+ RUN  v4.1.12 /home/bahaa/platforme-selection
+
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  19:51:32
+   Duration  8.48s (transform 623ms, setup 0ms, import 1.04s, tests 7.24s, environment 0ms)
+

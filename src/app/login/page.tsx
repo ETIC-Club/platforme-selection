@@ -1,11 +1,12 @@
-
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import styles from "./login.module.css";
 
 export default function LoginPage() {
+  const router = useRouter();
   const buttonRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -25,7 +26,8 @@ export default function LoginPage() {
 
         if (res.ok) {
           // Hard navigation ensures HttpOnly session cookie is committed and sent in headers
-          window.location.href = "/events";
+          router.push("/events");
+          router.refresh();
         } else {
           setIsLoading(false);
           const data = await res.json().catch(() => null);
@@ -37,17 +39,19 @@ export default function LoginPage() {
         alert("Erreur de connexion au serveur");
       }
     },
-    []
+    [router],
   );
 
   const isInitializedRef = useRef(false);
   const handleCredentialResponseRef = useRef(handleCredentialResponse);
-  handleCredentialResponseRef.current = handleCredentialResponse;
+  useEffect(() => {
+    handleCredentialResponseRef.current = handleCredentialResponse;
+  }, [handleCredentialResponse]);
 
   const handleWrapperClick = () => {
     if (isLoading) return;
     if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
+      window.google.accounts.id.prompt?.();
     }
   };
 
@@ -56,7 +60,7 @@ export default function LoginPage() {
 
     if (!clientId) {
       console.warn(
-        "NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set in .env. Google login requires this key."
+        "NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set in .env. Google login requires this key.",
       );
       return;
     }
@@ -116,7 +120,6 @@ export default function LoginPage() {
 
   return (
     <main className={styles.page}>
-
       {/* Background circle */}
       <div className={styles.backgroundCircle} />
 
@@ -139,7 +142,7 @@ export default function LoginPage() {
         priority
       />
       <Image
-        src="/vector 39.svg"
+        src="/Vector 39.svg"
         alt=""
         width={267}
         height={195}
@@ -159,7 +162,7 @@ export default function LoginPage() {
 
       {/* Bottom-left decoration */}
       <Image
-        src="/group 90.png"
+        src="/Group 90.png"
         alt=""
         width={564}
         height={513}
@@ -169,7 +172,6 @@ export default function LoginPage() {
 
       {/* Login */}
       <section className={styles.loginContent}>
-
         <Image
           src="/logo etic.svg"
           alt="ETIC"
@@ -180,9 +182,7 @@ export default function LoginPage() {
         />
 
         <h1 className={styles.title}>
-          <span className={styles.welcome}>
-            WELCOME TO
-          </span>
+          <span className={styles.welcome}>BIENVENUE SUR</span>
 
           <span className={styles.platformSelection}>
             ETIC PLATFORM
@@ -192,10 +192,7 @@ export default function LoginPage() {
         </h1>
 
         {/* Google Sign-In Button */}
-        <div
-          className={styles.googleWrapper}
-          onClick={handleWrapperClick}
-        >
+        <div className={`${styles.googleWrapper} ${!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? styles.unavailable : ""}`} onClick={handleWrapperClick} aria-disabled={!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
           <div className={styles.customGoogleButton}>
             <Image
               src="/google-icon.svg"
@@ -204,13 +201,10 @@ export default function LoginPage() {
               height={24}
               className={styles.googleIcon}
             />
-            <span>Continue with Google</span>
+            <span>Continuer avec Google</span>
           </div>
 
-          <div
-            ref={buttonRef}
-            className={styles.realGoogleButton}
-          />
+          <div ref={buttonRef} className={styles.realGoogleButton} />
 
           {isLoading && (
             <div className={styles.loadingOverlay}>
@@ -220,14 +214,18 @@ export default function LoginPage() {
           )}
         </div>
 
+        {!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+          <p role="status" className={styles.loginStatus}>
+            Connexion indisponible. Contactez un administrateur.
+          </p>
+        )}
+
         <p className={styles.hint}>
-          Sign in with your Google account to proceed.
+          Connectez-vous avec votre compte Google.
           <br />
-          Your role permissions are automatically applied upon login.
+          Vos accès sont automatiquement adaptés à votre rôle.
         </p>
-
       </section>
-
     </main>
   );
 }

@@ -32,28 +32,28 @@ export function BottomNav({ eventId }: BottomNavProps) {
   // Navigation items when outside an event (mirrors Sidebar.tsx)
   const globalNavItems = [
     {
-      name: "Events",
+      name: "Événements",
       href: "/",
       icon: CalendarIcon,
       active: pathname === "/",
       rolesAllowed: "all" as const,
     },
     {
-      name: "Users",
+      name: "Comptes",
       href: "/users",
       icon: UsersIcon,
       active: pathname.startsWith("/users") || pathname.startsWith("/selectors"),
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: "History",
+      name: "Archives",
       href: "/history",
       icon: HistoryIcon,
       active: pathname === "/history",
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: "Logs",
+      name: "Journal",
       href: "/logs",
       icon: LogsIcon,
       active: pathname === "/logs",
@@ -65,27 +65,32 @@ export function BottomNav({ eventId }: BottomNavProps) {
   const activeEventId = currentEventId || 1;
   const eventNavItems = [
     {
-      name: "Dashboard",
+      name: "Accueil",
       href: `/events/${activeEventId}`,
       icon: FolderIcon,
       active: pathname === `/events/${activeEventId}`,
       rolesAllowed: "all" as const,
     },
     {
-      name: "Sélecteur",
+      name: "Sélecteurs",
       href: `/events/${activeEventId}/selectors`,
       icon: UsersIcon,
       active: pathname.includes(`/events/${activeEventId}/selectors`),
       rolesAllowed: "admin_only" as const,
     },
     {
-      name: isSuperAdmin ? "Candidature" : "Mes candidatures",
+      name: isSuperAdmin ? "Candidatures" : "Mes candidatures",
       href: `/events/${activeEventId}/candidatures`,
       icon: UserSingleIcon,
       active: pathname.includes(`/events/${activeEventId}/candidatures`),
       rolesAllowed: "all" as const,
     },
   ];
+
+  if (!isSuperAdmin) {
+    globalNavItems.push({ name: "Mes évaluations", href: "/my-evaluations", icon: HistoryIcon, active: pathname === "/my-evaluations", rolesAllowed: "all" });
+    eventNavItems.push({ name: "Mes évaluations", href: `/events/${activeEventId}/evaluations`, icon: HistoryIcon, active: pathname.endsWith("/evaluations"), rolesAllowed: "all" });
+  }
 
   const currentNavItems = isInsideEvent ? eventNavItems : globalNavItems;
 
@@ -123,7 +128,7 @@ export function BottomNav({ eventId }: BottomNavProps) {
         <div className={styles.navIcon}>
           <LogoutIcon width={20} height={20} />
         </div>
-        <span className={styles.navLabel}>Logout</span>
+        <span className={styles.navLabel}>Sortir</span>
       </button>
     </nav>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { useState, use } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ArrowLeftIcon } from "@/components/Icons";
@@ -14,16 +14,16 @@ interface PageProps {
 
 export default function ToReviewPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const eventId = parseInt(resolvedParams.id, 10) || 1;
+  const eventId = Number(resolvedParams.id);
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 
-  const [eventName] = useState<string>(`Event #${eventId}`);
+  const [eventName] = useState<string>(`Événement #${eventId}`);
 
   return (
     <DashboardLayout eventContext={{ id: eventId, name: eventName }}>
       {({ searchQuery, role }) => {
-        if ((role as any) === "SUPER_ADMIN" || isAdmin) {
+        if (role === "SUPER_ADMIN" || isAdmin) {
           // Admins can see this
         }
 
@@ -31,7 +31,9 @@ export default function ToReviewPage({ params }: PageProps) {
           <div className={styles.mainCard}>
             <div className={styles.mainHeader}>
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div
+                  style={{ display: "flex", alignItems: "center", gap: "10px" }}
+                >
                   <Link
                     href={`/events/${eventId}`}
                     className={styles.backLink}
@@ -42,9 +44,15 @@ export default function ToReviewPage({ params }: PageProps) {
                   </Link>
                 </div>
                 <h1 className={styles.pageTitle} style={{ marginTop: "6px" }}>
-                  À traiter (Event #{eventId})
+                  À traiter (Événement #{eventId})
                 </h1>
-                <p style={{ fontSize: "13px", color: "#6B7280", marginTop: "2px" }}>
+                <p
+                  style={{
+                    fontSize: "13px",
+                    color: "#6B7280",
+                    marginTop: "2px",
+                  }}
+                >
                   Candidatures en attente de décision.
                 </p>
               </div>
@@ -57,7 +65,7 @@ export default function ToReviewPage({ params }: PageProps) {
                 initialItems={[]}
                 initialNextCursor={null}
                 initialTotal={0}
-                showDecisionControl={role === "SELECTOR_RH" || role === "SELECTOR_TECHNIQUE" || (role as any) === "SUPER_ADMIN" || isAdmin}
+                showDecisionControl={role === "SUPER_ADMIN" || isAdmin}
                 searchQuery={searchQuery}
                 autoFetch={true}
                 layoutMode="to-review"

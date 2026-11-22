@@ -35,7 +35,7 @@
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary-teal, #009688);
+  color: var(--color-text-teal);
   text-decoration: none;
   width: fit-content;
   transition: opacity 0.2s ease;
@@ -264,7 +264,7 @@
 }
 
 .viewMoreBtn:hover {
-  background-color: #02A9A2;
+  background: var(--action-gradient);
   color: #FFFFFF;
 }
 
@@ -293,7 +293,7 @@
 
 .decisionCountGreen {
   font-weight: 800;
-  color: #10B981;
+  color: var(--color-text-green);
 }
 
 .decisionCountRed {
@@ -403,7 +403,7 @@
 .timelineStepDate {
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 12px;
-  color: #9CA3AF;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -450,7 +450,7 @@
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 11px;
   font-weight: 700;
-  color: #9CA3AF;
+  color: var(--text-muted);
   letter-spacing: 0.5px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
@@ -526,7 +526,7 @@
 .candidateSubtext {
   font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
   font-size: 12px;
-  color: #9CA3AF;
+  color: var(--text-muted);
 }
 
 .candidateSuivi {
@@ -607,25 +607,26 @@
 }
 
 .actionBannerBtn {
-  background-color: #02A9A2;
+  composes: primary from "../../../components/primaryAction.module.css";
+
   color: #FFFFFF;
   border: none;
-  border-radius: 10px;
+
   padding: 10px 18px;
-  font-family: var(--font-primary, system-ui, -apple-system, sans-serif);
+
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s ease;
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .actionBannerBtn:hover {
-  background-color: #008775;
+  background: var(--action-gradient);
 }
 
 /* ==========================================================================
@@ -695,4 +696,18 @@
     width: 100%;
     text-align: center;
   }
+}
+
+/* Solid backgrounds keep white statistic labels readable across browsers. */
+.statCard { background: #086f67; }
+.cardGreen { background: #087c60; }
+.cardAmber { background: #865306; }
+.cardCrimson { background: #a52c40; }
+.cardTeal { background: #086f79; }
+.statCardTitle { color: #fff; }
+.candidateItemRow { grid-template-columns: 1fr auto; }
+.candidateItemRow a { color: #08736c; font-size: 13px; font-weight: 600; }
+@media (max-width: 767px) {
+  .statsRow { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+  .statCard { min-width: 0; min-height: 110px; }
 }

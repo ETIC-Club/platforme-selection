@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import { Dialog } from "@/components/Dialog";
+
+import React, { useState, useEffect } from "react";
 import styles from "./AddEventModal.module.css";
 
 // ────────────────────────────────────────────────────────────────
@@ -26,16 +28,13 @@ const CATEGORY_OPTIONS = [
   { label: "Événement général", value: "AUTRE" },
 ];
 
-export function AddEventModal({
+function AddEventModalForm({
   isOpen,
   onClose,
   onEventCreated,
 }: AddEventModalProps) {
-  const [shouldRender, setShouldRender] = useState(false);
-
   const [name, setName] = useState("");
   const [category, setCategory] = useState("CAMP");
-  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [quota, setQuota] = useState("");
   const [googleSheetUrl, setGoogleSheetUrl] = useState("");
   const [nbEvalRh, setNbEvalRh] = useState("1");
@@ -45,22 +44,9 @@ export function AddEventModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Sync rendering with isOpen for entry/exit animations (matches AddUserModal)
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      setError(null);
-    } else {
-      const timer = setTimeout(() => {
-        setShouldRender(false);
-      }, 250);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
 
-  // Close on Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !submitting && isOpen) {
@@ -71,21 +57,7 @@ export function AddEventModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [submitting, isOpen, onClose]);
 
-  // Click outside category dropdown to close it
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setCategoryDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  if (!shouldRender && !isOpen) {
+  if (!isOpen) {
     return null;
   }
 
@@ -110,11 +82,15 @@ export function AddEventModal({
     const techNum = nbEvalTechnique ? Number(nbEvalTechnique) : 0;
 
     if (nbEvalRh && (!Number.isInteger(rhNum) || rhNum < 0)) {
-      setError("Le nombre d'évaluations RH doit être un entier positif ou zéro.");
+      setError(
+        "Le nombre d'évaluations RH doit être un entier positif ou zéro.",
+      );
       return;
     }
     if (nbEvalTechnique && (!Number.isInteger(techNum) || techNum < 0)) {
-      setError("Le nombre d'évaluations techniques doit être un entier positif ou zéro.");
+      setError(
+        "Le nombre d'évaluations techniques doit être un entier positif ou zéro.",
+      );
       return;
     }
 
@@ -177,19 +153,13 @@ export function AddEventModal({
     }
   };
 
-  const selectedCategoryLabel =
-    CATEGORY_OPTIONS.find((c) => c.value === category)?.label ||
-    "Sélectionnez le type";
 
   return (
-    <div
+    <Dialog onDismiss={onClose} busy={submitting} aria-label="Ajouter un événement"
       className={`${styles.overlay} ${
         isOpen ? styles.overlayOpen : styles.overlayClosing
       }`}
       onMouseDown={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Ajouter un événement"
     >
       <div
         className={`${styles.modal} ${
@@ -221,44 +191,15 @@ export function AddEventModal({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex: Training Camp XIV"
                 required
-                autoFocus
                 disabled={submitting}
               />
             </div>
 
-            <div className={styles.field} ref={dropdownRef}>
-              <label htmlFor="eventCategory">Type d&apos;événement</label>
-              <div className={styles.customSelect}>
-                <button
-                  id="eventCategory"
-                  type="button"
-                  className={styles.customSelectButton}
-                  onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  aria-expanded={categoryDropdownOpen}
-                  disabled={submitting}
-                >
-                  <span>{selectedCategoryLabel}</span>
-                  <span className={styles.customSelectArrow}>▼</span>
-                </button>
-
-                {categoryDropdownOpen && (
-                  <div className={styles.customSelectOptions}>
-                    {CATEGORY_OPTIONS.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        className={styles.customSelectOption}
-                        onClick={() => {
-                          setCategory(item.value);
-                          setCategoryDropdownOpen(false);
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+            <div className={styles.field}>
+              <label htmlFor="eventCategory">Type d’événement</label>
+              <select id="eventCategory" value={category} disabled={submitting} onChange={(e) => setCategory(e.target.value)}>
+                {CATEGORY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
             </div>
           </div>
 
@@ -310,7 +251,9 @@ export function AddEventModal({
             </div>
 
             <div className={styles.field}>
-              <label htmlFor="nbEvalTech">Évaluations Techniques requises</label>
+              <label htmlFor="nbEvalTech">
+                Évaluations Techniques requises
+              </label>
               <input
                 id="nbEvalTech"
                 type="number"
@@ -360,8 +303,12 @@ export function AddEventModal({
           </button>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
 export default AddEventModal;
+
+export function AddEventModal(props: AddEventModalProps) {
+  return props.isOpen ? <AddEventModalForm {...props} /> : null;
+}

@@ -1,228 +1,114 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getActor, withApiAuth, HttpError, lockEvent } from "@/lib/auth";
+import { distributeAssignments } from "@/lib/assignments";
+import { DENY_ALL, safeFieldName } from "@/lib/field-policy";
 
-// ────────────────────────────────────────────────────────────────
-// GET /api/events/[id]  — Fetch a single event with its selectors
-// ────────────────────────────────────────────────────────────────
-export async function GET(
-  _req: NextRequest,
-  ctx: RouteContext<"/api/events/[id]">,
-) {
-  if (!prisma) {
-    return NextResponse.json(
-      { error: "Database connection unavailable" },
-      { status: 500 },
-    );
-  }
-
-  const { id: rawId } = await ctx.params;
-  const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) {
-    return NextResponse.json({ error: "Invalid event id" }, { status: 400 });
-  }
-
-  try {
+export const GET = withApiAuth(
+  async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
+    const id = Number((await context.params).id);
+    const actor = await getActor();
     const event = await prisma.event.findUnique({
       where: { id },
-      include: { selectors: { include: { user: true } } },
+      include: {
+        selectors: {
+          where: actor.isSuperAdmin ? {} : { userId: actor.id, isActive: true },
+          include: {
+            user: { select: { id: true, fullName: true, email: true } },
+          },
+        },
+      },
     });
-
-    if (!event) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    }
-
+    if (!event) throw new HttpError(404, "Événement introuvable.");
     return NextResponse.json({ event });
-  } catch (err: unknown) {
-    console.error(`GET /api/events/${id} failed:`, err);
-    const message =
-      err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
-}
-
-// ────────────────────────────────────────────────────────────────
-// PATCH /api/events/[id]  — Update an event (including closing)
-//
-// Closing: send { "status": "termine" } to close.
-//   - Sets closedAt = now().
-//   - A closed event cannot be re-opened (rejected with 400).
-//
-// ⚠️ TEMPORARY: createdBy stays as-is; no session to validate
-//   ownership. When auth is wired, add an authorization check.
-// ────────────────────────────────────────────────────────────────
-export async function PATCH(
-  request: NextRequest,
-  ctx: RouteContext<"/api/events/[id]">,
-) {
-  if (!prisma) {
-    return NextResponse.json(
-      { error: "Database connection unavailable" },
-      { status: 500 },
+  },
+);
+export const PATCH = withApiAuth(
+  async (request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
+    const id = Number((await context.params).id);
+    const actor = await getActor();
+    const body = await request.json();
+    const data: Prisma.EventUpdateInput = {};
+    if (body.permissions !== undefined && (!body.permissions || typeof body.permissions !== "object" || Array.isArray(body.permissions)))
+      throw new HttpError(400, "Permissions invalides.");
+    if (body.permissions) for (const type of ["RH", "Technique"]) {
+      if (!Array.isArray(body.permissions[type]) || !body.permissions[type].every(safeFieldName))
+        throw new HttpError(400, "Champs de visibilité invalides.");
+    }
+    if (body.name !== undefined) {
+      if (typeof body.name !== "string" || !body.name.trim())
+        throw new HttpError(400, "Nom requis.");
+      data.name = body.name.trim();
+    }
+    for (const key of [
+      "quotaParticipants",
+      "nbEvalRh",
+      "nbEvalTechnique",
+    ] as const) {
+      if (body[key] !== undefined) {
+        if (
+          !Number.isSafeInteger(body[key]) ||
+          body[key] < (key === "quotaParticipants" ? 1 : 0)
+        )
+          throw new HttpError(400, "Quota ou nombre d’évaluations invalide.");
+        data[key] = body[key];
+      }
+    }
+    for (const key of ["description", "googleSheetUrl"] as const)
+      if (body[key] !== undefined) {
+        if (typeof body[key] !== "string")
+          throw new HttpError(400, "Texte invalide.");
+        data[key] = body[key];
+      }
+    if (
+      body.status !== undefined &&
+      !["en_cours", "termine"].includes(body.status)
+    )
+      throw new HttpError(400, "Statut invalide.");
+    if (body.status === "termine") {
+      data.status = "termine";
+      data.closedAt = new Date();
+    }
+    const event = await prisma.$transaction(
+      async (tx) => {
+        await lockEvent(tx, id);
+        if (typeof data.quotaParticipants === "number" && data.quotaParticipants < await tx.candidate.count({ where: { eventId: id, finalStatus: "accepte" } }))
+          throw new HttpError(409, "Le quota ne peut pas être inférieur au nombre de participants déjà acceptés.");
+        if (body.permissions) {
+          await tx.eventFieldVisibility.deleteMany({ where: { eventId: id } });
+          for (const selectorType of ["RH", "Technique"] as const) {
+            const names: string[] = [...new Set<string>(body.permissions[selectorType])];
+            await tx.eventFieldVisibility.createMany({ data: (names.length ? names : [DENY_ALL]).map((fieldName) => ({ eventId: id, selectorType, fieldName })) });
+          }
+        }
+        const updated = await tx.event.update({ where: { id }, data });
+        if (updated.status === "en_cours")
+          await distributeAssignments(tx, id, actor.id);
+        await tx.log.create({
+          data: {
+            userId: actor.id,
+            action: "UPDATE_EVENT",
+            entityType: "Event",
+            entityId: id,
+          },
+        });
+        return updated;
+      },
+      { timeout: 30000 },
     );
-  }
-
-  const { id: rawId } = await ctx.params;
-  const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) {
-    return NextResponse.json({ error: "Invalid event id" }, { status: 400 });
-  }
-
-  // Parse body
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON in request body" },
-      { status: 400 },
-    );
-  }
-
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return NextResponse.json(
-      { error: "Request body must be a JSON object" },
-      { status: 400 },
-    );
-  }
-
-  const data = body as Record<string, unknown>;
-  const errors: string[] = [];
-
-  // Reject server-managed fields
-  const forbiddenFields = ["id", "createdAt", "closedAt", "createdBy"];
-  for (const field of forbiddenFields) {
-    if (data[field] !== undefined) {
-      errors.push(`${field} must not be sent by the client`);
-    }
-  }
-
-  // Validate fields if present
-  if (data.name !== undefined) {
-    if (typeof data.name !== "string" || data.name.trim().length === 0) {
-      errors.push("name must be a non-empty string");
-    }
-  }
-  if (data.quotaParticipants !== undefined) {
-    if (!Number.isInteger(data.quotaParticipants)) {
-      errors.push("quotaParticipants must be an integer");
-    }
-  }
-  if (data.description !== undefined && typeof data.description !== "string") {
-    errors.push("description must be a string");
-  }
-  if (
-    data.googleSheetUrl !== undefined &&
-    typeof data.googleSheetUrl !== "string"
-  ) {
-    errors.push("googleSheetUrl must be a string");
-  }
-  if (data.nbEvalRh !== undefined) {
-    if (!Number.isInteger(data.nbEvalRh)) {
-      errors.push("nbEvalRh must be an integer");
-    } else if ((data.nbEvalRh as number) < 0) {
-      errors.push("nbEvalRh must not be negative");
-    }
-  }
-  if (data.nbEvalTechnique !== undefined) {
-    if (!Number.isInteger(data.nbEvalTechnique)) {
-      errors.push("nbEvalTechnique must be an integer");
-    } else if ((data.nbEvalTechnique as number) < 0) {
-      errors.push("nbEvalTechnique must not be negative");
-    }
-  }
-  if (
-    data.status !== undefined &&
-    data.status !== "en_cours" &&
-    data.status !== "termine"
-  ) {
-    errors.push('status must be "en_cours" or "termine"');
-  }
-
-  if (errors.length > 0) {
-    return NextResponse.json({ error: errors.join("; ") }, { status: 400 });
-  }
-
-  try {
-    // Check the event exists and its current status
-    const existing = await prisma.event.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    }
-
-    // Prevent modifications on a closed event (except this is the close itself)
-    if (existing.status === "termine") {
-      return NextResponse.json(
-        { error: "Cannot modify a closed event" },
-        { status: 400 },
-      );
-    }
-
-    // Build the update payload
-    const updateData: Record<string, unknown> = {};
-
-    if (data.name !== undefined) updateData.name = (data.name as string).trim();
-    if (data.quotaParticipants !== undefined)
-      updateData.quotaParticipants = data.quotaParticipants;
-    if (data.description !== undefined)
-      updateData.description = data.description;
-    if (data.googleSheetUrl !== undefined)
-      updateData.googleSheetUrl = data.googleSheetUrl;
-    if (data.nbEvalRh !== undefined) updateData.nbEvalRh = data.nbEvalRh;
-    if (data.nbEvalTechnique !== undefined)
-      updateData.nbEvalTechnique = data.nbEvalTechnique;
-
-    // Handle closing
-    if (data.status === "termine") {
-      updateData.status = "termine";
-      updateData.closedAt = new Date();
-    }
-
-    const event = await prisma.event.update({
-      where: { id },
-      data: updateData,
+    return NextResponse.json({ event });
+  },
+);
+export const DELETE = withApiAuth(
+  async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
+    const id = Number((await context.params).id);
+    const actor = await getActor();
+    await prisma.$transaction(async (tx) => {
+      await lockEvent(tx, id, false);
+      await tx.event.update({ where: { id }, data: { archivedAt: new Date() } });
+      await tx.log.create({ data: { userId: actor.id, action: "ARCHIVE_EVENT", entityType: "Event", entityId: id } });
     });
-
-    return NextResponse.json({ event });
-  } catch (err: unknown) {
-    console.error(`PATCH /api/events/${id} failed:`, err);
-    const message =
-      err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
-}
-
-// ────────────────────────────────────────────────────────────────
-// DELETE /api/events/[id]  — Delete an event (cascades via schema)
-// ────────────────────────────────────────────────────────────────
-export async function DELETE(
-  _req: NextRequest,
-  ctx: RouteContext<"/api/events/[id]">,
-) {
-  if (!prisma) {
-    return NextResponse.json(
-      { error: "Database connection unavailable" },
-      { status: 500 },
-    );
-  }
-
-  const { id: rawId } = await ctx.params;
-  const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) {
-    return NextResponse.json({ error: "Invalid event id" }, { status: 400 });
-  }
-
-  try {
-    const existing = await prisma.event.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    }
-
-    await prisma.event.delete({ where: { id } });
-    return NextResponse.json({ message: "Event deleted" });
-  } catch (err: unknown) {
-    console.error(`DELETE /api/events/${id} failed:`, err);
-    const message =
-      err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
-}
+    return NextResponse.json({ message: "Événement archivé. Les données et l’historique sont conservés." });
+  },
+);

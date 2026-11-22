@@ -1,10 +1,7 @@
 "use client";
-
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-
 export type UserRole = "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE";
-
 export interface AuthUser {
   id: string;
   name: string;
@@ -14,132 +11,64 @@ export interface AuthUser {
   roleSubtitle: string;
   badgeLabel: string;
 }
-
-export const MOCK_PROFILES: Record<UserRole, AuthUser> = {
-  SUPER_ADMIN: {
-    id: "admin-1",
-    name: "ETIC BENETIC",
-    email: "etic@esi.dz",
-    role: "SUPER_ADMIN",
-    roleTitle: "Admin",
-    roleSubtitle: "Supervision globale & Gestion des événements",
-    badgeLabel: "Admin",
-  },
-  SELECTOR_RH: {
-    id: "rh-1",
-    name: "Sélecteur RH",
-    email: "rh@etic-club.net",
-    role: "SELECTOR_RH",
-    roleTitle: "Sélecteur RH",
-    roleSubtitle: "Évaluation des profils & soft skills",
-    badgeLabel: "Sélecteur RH",
-  },
-  SELECTOR_TECHNIQUE: {
-    id: "dev-1",
-    name: "Sélecteur Dev",
-    email: "dev@etic-club.net",
-    role: "SELECTOR_TECHNIQUE",
-    roleTitle: "Sélecteur Dev",
-    roleSubtitle: "Évaluation technique & compétences",
-    badgeLabel: "Sélecteur Dev",
-  },
-};
-
-const STORAGE_KEY = "etic_platform_role";
-
 interface AuthContextType {
   user: AuthUser | null;
   role: UserRole | null;
   isLoading: boolean;
-  loginAs: (role: UserRole, redirectTo?: string) => void;
+  canSwitchRole: boolean;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [canSwitchRole, setCanSwitchRole] = useState(false);
   const router = useRouter();
-
   useEffect(() => {
-    let cancelled = false;
-
-    async function checkSession() {
-      try {
-        const res = await fetch("/api/auth/me");
-        if (res.ok) {
-          const data = await res.json();
-          if (!cancelled && data.user) {
-            setUser(data.user);
-            return;
-          }
+    const controller = new AbortController();
+    fetch("/api/auth/me", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          setUser(null);
+          return;
         }
-
-        const savedRole = localStorage.getItem(STORAGE_KEY) as UserRole | null;
-        if (!cancelled && savedRole && MOCK_PROFILES[savedRole]) {
-          setUser(MOCK_PROFILES[savedRole]);
-        } else if (!cancelled) {
-          setUser(MOCK_PROFILES.SUPER_ADMIN);
-        }
-      } catch (e) {
-        console.error("Failed to check server session", e);
-        if (!cancelled) setUser(MOCK_PROFILES.SUPER_ADMIN);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    }
-
-    checkSession();
-    return () => {
-      cancelled = true;
-    };
+        const data = await response.json();
+        setUser(data.user ?? null);
+        setCanSwitchRole(data.canSwitchRole === true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setUser(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
   }, []);
-
-  const loginAs = (selectedRole: UserRole, redirectTo: string = "/") => {
-    const profile = MOCK_PROFILES[selectedRole];
-    if (profile) {
-      setUser(profile);
-      try {
-        localStorage.setItem(STORAGE_KEY, selectedRole);
-      } catch (e) {
-        console.error("Failed to save auth state to localStorage", e);
-      }
-      router.push(redirectTo);
-    }
-  };
-
   const logout = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {
-      console.error("Failed to logout", e);
-    } finally {
-      setUser(null);
-      router.push("/login");
-    }
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) throw new Error("La déconnexion a échoué.");
+    setUser(null);
+    router.push("/login");
+    router.refresh();
   };
-
+  const refreshUser = async () => {
+    const response = await fetch("/api/auth/me", { cache: "no-store" });
+    if (!response.ok) throw new Error("Chargement du compte impossible.");
+    const data = await response.json();
+    setUser(data.user ?? null);
+    setCanSwitchRole(data.canSwitchRole === true);
+  };
   return (
     <AuthContext.Provider
-      value={{
-        user,
-        role: user?.role ?? null,
-        isLoading,
-        loginAs,
-        logout,
-      }}
+      value={{ user, role: user?.role ?? null, isLoading, canSwitchRole, refreshUser, logout }}
     >
-      {children}
+      <React.Fragment key={user?.id ?? "anonymous"}>{children}</React.Fragment>
     </AuthContext.Provider>
   );
 }
-
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("useAuth must be used within AuthProvider");
+  return value;
 }

@@ -1,36 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withApiAuth, HttpError } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getCandidatesByEvent } from "@/services/candidateService";
-
-export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await context.params;
-    const eventId = parseInt(id, 10);
-    if (isNaN(eventId)) {
-      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
-    }
-
-    const candidates = await getCandidatesByEvent(eventId);
-    
-    let eventName = `Event #${eventId}`;
-    try {
-      const { prisma } = await import("@/lib/prisma");
-      if (prisma) {
-        const ev = await prisma.event.findUnique({
-          where: { id: eventId },
-          select: { name: true },
-        });
-        if (ev?.name) eventName = ev.name;
-      }
-    } catch {
-      // ignore
-    }
-
-    return NextResponse.json({ candidates, eventName });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
-}
+export const GET = withApiAuth(
+  async (
+    _request: NextRequest,
+    context: RouteContext<"/api/events/[id]/candidates">,
+  ) => {
+    const eventId = Number((await context.params).id);
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: { name: true, status: true },
+    });
+    if (!event) throw new HttpError(404, "Événement introuvable.");
+    return NextResponse.json({
+      candidates: await getCandidatesByEvent(eventId),
+      eventName: event.name,
+      eventStatus: event.status,
+    });
+  },
+);
