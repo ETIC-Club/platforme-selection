@@ -356,7 +356,6 @@ export function CsvImportModal({
           {/* Import result summary */}
           {result && (
             <div className={styles.resultSummary}>
-              {result.coverage && (result.coverage.missingRh + result.coverage.missingTechnique > 0) && <p role="status">Capacité insuffisante : {result.coverage.unassignedCandidates} candidatures sans affectation, {result.coverage.missingRh} affectations RH et {result.coverage.missingTechnique} techniques manquantes. Ajustez les capacités dans le tableau de bord.</p>}
               <div className={styles.resultStats}>
                 <div
                   className={`${styles.resultStat} ${styles.resultStatInserted}`}

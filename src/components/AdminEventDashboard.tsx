@@ -43,6 +43,14 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
   if (!data) return <p role={error ? "alert" : "status"}>{error || "Chargement du tableau de bord…"}</p>;
   const { event, metrics: m } = data;
   const closed = event.status === "termine";
+  // Evaluator readiness per track: the CSV can only be imported once both are satisfied.
+  const readiness = (["RH", "Technique"] as const).map((type) => ({
+    type,
+    required: type === "RH" ? event.nbEvalRh : event.nbEvalTechnique,
+    available: data.selectors.filter((selector) => selector.selectorType === type).length,
+  }));
+  const ready = readiness.every((track) => track.available >= track.required);
+  const hasManualCapacity = data.selectors.some((selector) => selector.targetCandidates !== null);
   const stats = [
     ["Candidatures", m.candidates], ["Affectées", m.assigned], ["Non affectées", m.unassigned],
     ["Évaluations nécessaires", m.required], ["Réalisées", m.completed], ["Restantes", m.remaining],
@@ -53,11 +61,19 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     <header className={styles.header}><div><h1>{event.name}</h1><p>{closed ? "Événement clôturé · Consultation et export" : "Administration de la sélection"}{event.archivedAt ? " · Archivé" : ""}</p></div>
       <div className={styles.actions}>
         <button aria-haspopup="dialog" onClick={() => setConfigurationOpen(true)}>Configuration</button>
-        {!closed && <><button onClick={() => setImportOpen(true)}>Importer un CSV</button><button disabled={busy} onClick={() => setCloseOpen(true)}>Clôturer l’événement</button></>}
+        {!closed && <><button disabled={!ready} title={ready ? undefined : "Ajoutez d’abord les sélecteurs requis"} onClick={() => setImportOpen(true)}>Importer un CSV</button><button disabled={busy} onClick={() => setCloseOpen(true)}>Clôturer l’événement</button></>}
         {closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/export`, "POST", {})}>Exporter vers Google Sheets</button>}
       </div>
     </header>
     {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.notice}>{notice}</p>}
+    {!closed && (!ready || !m.candidates) && <section className={styles.panel} aria-label="Préparation de l’événement">
+      <h2>{ready ? "Prêt pour l’import des candidatures" : "Préparation : ajoutez les sélecteurs requis"}</h2>
+      <ul className={styles.checklist}>{readiness.map((track) => <li key={track.type} className={track.available >= track.required ? styles.ok : styles.todo}>
+        {track.available >= track.required ? "✓" : "✗"} Sélecteurs {track.type} : {track.available} actif(s) pour {track.required} requis par candidature
+        {track.available < track.required && ` — il en manque ${track.required - track.available}`}
+      </li>)}</ul>
+      {!ready && <p><Link href={`/events/${eventId}/selectors`}>Ajouter des sélecteurs</Link> ou réduire le nombre d’évaluations dans « Configuration ».</p>}
+    </section>}
     <div className={styles.stats}>{stats.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <section className={styles.panel}><h2>Progression des évaluations</h2><p>Seules les participations actives comptent dans la progression. Les anciennes évaluations restent dans l’historique.</p>
       {[['RH', m.rhCompleted, m.rhRequired], ['Technique', m.techCompleted, m.techRequired]].map(([label, done, required]) => <label key={label}>{label} : {done} / {required}<progress value={Number(done)} max={Number(required) || 1} /></label>)}
@@ -65,17 +81,17 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
       onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); }} />}
     <section className={styles.panel}>
-      <div className={styles.header}><h2>Affectations et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Compléter les affectations</button>}</div></div>
-      <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `Capacité insuffisante : ${m.missingRh} affectations RH et ${m.missingTechnique} techniques manquantes. Ajoutez des sélecteurs ou augmentez leur capacité.` : "Tous les postes d’évaluation sont affectés."}</p>
+      <div className={styles.header}><h2>Affectations et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Compléter les affectations</button>}{!closed && hasManualCapacity && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", { automaticCapacity: true })}>Mettre toutes les capacités en automatique</button>}</div></div>
+      <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `${m.missingRh} affectations RH et ${m.missingTechnique} techniques manquantes. ${ready ? "Mettez les capacités en automatique (champ vide)." : "Ajoutez des sélecteurs ou réduisez le nombre d’évaluations requises."}` : "Tous les postes d’évaluation sont affectés."}</p>
       <div className={styles.scroll}><table><thead><tr><th>Sélecteur</th><th>Type</th><th>Progression</th><th>Capacité</th></tr></thead><tbody>{data.selectors.map((selector) => {
         return <tr key={selector.id}><td>{selector.user.fullName || selector.user.email}</td><td>{selector.selectorType}</td><td>{selector.reviewedCount} / {selector.assignedCount}</td><td>
-          <form onSubmit={(e) => { e.preventDefault(); const input = new FormData(e.currentTarget); void mutate(`/api/events/${eventId}/selectors/${selector.id}`, "PATCH", { targetCandidates: Number(input.get("capacity")) }); }}><input aria-label={`Capacité de ${selector.user.fullName || selector.user.email}`} name="capacity" key={selector.targetCandidates} type="number" min="1" defaultValue={selector.targetCandidates} disabled={closed || busy} />{!closed && <button disabled={busy}>Appliquer</button>}</form>
+          <form onSubmit={(e) => { e.preventDefault(); const input = new FormData(e.currentTarget); void mutate(`/api/events/${eventId}/selectors/${selector.id}`, "PATCH", { targetCandidates: input.get("capacity") ? Number(input.get("capacity")) : null }); }}><input aria-label={`Capacité de ${selector.user.fullName || selector.user.email}`} name="capacity" key={selector.targetCandidates ?? "auto"} type="number" min="1" placeholder="Auto" defaultValue={selector.targetCandidates ?? ""} disabled={closed || busy} />{!closed && <button disabled={busy}>Appliquer</button>}</form>
         </td></tr>;
       })}</tbody></table></div>
     </section>
     <section className={styles.panel}><div className={styles.header}><h2>Suivi par candidature</h2><Link href={`/events/${eventId}/candidatures`}>Décisions finales</Link></div>
       <div className={styles.scroll}><table><thead><tr><th>Candidat</th><th>RH</th><th>Technique</th><th>Total</th><th>Affectations RH / Technique</th><th>Source CSV</th></tr></thead><tbody>{data.coverage.map((candidate) => <tr key={candidate.id}>
-        <td><Link href={`/events/${eventId}/candidatures/${candidate.id}`}>{candidate.name || `#${candidate.id}`}</Link></td><td>{candidate.rhCompleted}/{candidate.rhRequired}</td><td>{candidate.techniqueCompleted}/{candidate.techniqueRequired}</td><td>{candidate.rhCompleted + candidate.techniqueCompleted}/{candidate.rhRequired + candidate.techniqueRequired}</td><td>{candidate.rhAssigned} / {candidate.techniqueAssigned}</td><td>{candidate.source ? `${candidate.source.filename} · Enregistrement ${candidate.source.row} (en-tête = 1)` : "Import historique — correspondance source inconnue"}</td>
+        <td><Link href={`/events/${eventId}/candidatures/${candidate.id}`}>{candidate.name || `#${candidate.id}`}</Link></td><td>{candidate.rhCompleted}/{candidate.rhRequired}</td><td>{candidate.techniqueCompleted}/{candidate.techniqueRequired}</td><td>{candidate.rhCompleted + candidate.techniqueCompleted}/{candidate.rhRequired + candidate.techniqueRequired}</td><td className={candidate.rhAssigned < candidate.rhRequired || candidate.techniqueAssigned < candidate.techniqueRequired ? styles.short : undefined}>{candidate.rhAssigned} / {candidate.techniqueAssigned}</td><td>{candidate.source ? `${candidate.source.filename} · Enregistrement ${candidate.source.row} (en-tête = 1)` : "Import historique — correspondance source inconnue"}</td>
       </tr>)}</tbody></table></div>
     </section>
     {!!data.exports.length && <section className={styles.panel}><h2>Historique des exports</h2>{data.exports.map((item) => <div className={styles.exportRow} key={item.id}><span>{item.destination === "sheets" ? item.sheetTabName : "CSV"} · {item.nbCandidatesExported} candidats · {item.status}</span>

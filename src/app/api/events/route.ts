@@ -41,6 +41,8 @@ export const POST = withApiAuth(async (request: NextRequest) => {
       (!Number.isSafeInteger(body[key]) || body[key] < 0)
     )
       throw new HttpError(400, "Nombre d’évaluations invalide.");
+  if ((body.nbEvalRh ?? 1) + (body.nbEvalTechnique ?? 1) < 1)
+    throw new HttpError(400, "Demandez au moins une évaluation (RH ou Technique) par candidature.");
   if (body.description !== undefined && typeof body.description !== "string")
     throw new HttpError(400, "Description invalide.");
   if (

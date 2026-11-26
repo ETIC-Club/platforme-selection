@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { createApiRouter } from "../../server/api";
 import { PATCH as configureEvent, DELETE as archiveEvent } from "@/app/api/events/[id]/route";
 import { GET as managementGet } from "@/app/api/events/[id]/configuration/route";
+import { POST as createEvent } from "@/app/api/events/route";
 import { PATCH as selectorPatch } from "@/app/api/events/[id]/selectors/[selectorId]/route";
 import { GET as logsGet } from "@/app/api/logs/route";
 import { POST as sheetsExport } from "@/app/api/events/[id]/export/route";
@@ -196,9 +197,14 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     const event = await prisma.event.create({ data: { name: `${prefix}-compliance`, quotaParticipants: 1, nbEvalRh: 1, nbEvalTechnique: 0, googleSheetUrl: "https://docs.google.com/spreadsheets/d/test-spreadsheet/edit" } });
     eventIds.push(event.id);
     const membership = await prisma.eventSelector.create({ data: { eventId: event.id, userId: selectorUserId, selectorType: "RH", targetCandidates: 1 } });
-    const imported = await upload(adminToken, "nom,prenom,email,bio\nA,One,a@example.test,Allowed answer\n\nBad,Row,bad,Invalid\nB,Two,b@example.test,Second answer\nC,Three,c@example.test,Third answer", event.id);
+    const csv = "nom,prenom,email,bio\nA,One,a@example.test,Allowed answer\n\nBad,Row,bad,Invalid\nB,Two,b@example.test,Second answer\nC,Three,c@example.test,Third answer";
+    // A capacity of 1 cannot cover 3 candidates: nothing at all is imported.
+    expect((await upload(adminToken, csv, event.id)).status).toBe(409);
+    expect(await prisma.candidate.count({ where: { eventId: event.id } })).toBe(0);
+    await prisma.eventSelector.update({ where: { id: membership.id }, data: { targetCandidates: null } });
+    const imported = await upload(adminToken, csv, event.id);
     const importResult = await imported.json();
-    expect(importResult).toMatchObject({ inserted: 3, failed: 1, coverage: { unassignedCandidates: 2, missingRh: 2 } });
+    expect(importResult).toMatchObject({ inserted: 3, failed: 1, coverage: { unassignedCandidates: 0, missingRh: 0 } });
     const rows = await prisma.candidate.findMany({ where: { eventId: event.id }, include: { importBatch: true }, orderBy: { id: "asc" } });
     expect(rows.map((row) => row.sourceRowNumber)).toEqual([2, 5, 6]);
     expect(rows.every((row) => row.importBatch?.filename === "candidates.csv")).toBe(true);
@@ -252,6 +258,7 @@ describe.skipIf(!enabled)("database and API regressions", () => {
       const created = await fetch(`${origin}/api/events`, { method: "POST", headers: { cookie: `session=${adminToken}`, origin, "content-type": "application/json" }, body: JSON.stringify({ name: `${prefix}-express`, quotaParticipants: 5, nbEvalRh: 1, nbEvalTechnique: 0 }) });
       expect(created.status).toBe(201);
       const event = (await created.json()).event; eventIds.push(event.id);
+      await prisma.eventSelector.create({ data: { eventId: event.id, userId: selectorUserId, selectorType: "RH" } });
       const crossOrigin = await fetch(`${origin}/api/events/${event.id}`, { method: "PATCH", headers: { cookie: `session=${adminToken}`, origin: "https://attacker.example", "content-type": "application/json" }, body: JSON.stringify({ name: "Denied" }) });
       expect(crossOrigin.status).toBe(403);
       const form = new FormData(); form.set("eventId", String(event.id)); form.set("file", new File(["nom,prenom,email\nExpress,Transport,express@example.test"], "http.csv", { type: "text/csv" }));
@@ -606,6 +613,82 @@ describe.skipIf(!enabled)("database and API regressions", () => {
       ).status,
     ).toBe(409);
   });
+  it("never leaves candidates without evaluators during event setup", async () => {
+    const people = await Promise.all(["rh1", "rh2", "rh3", "rh4", "tech1"].map((name) =>
+      prisma.user.create({ data: { email: `${prefix}-flow-${name}@example.com`, selectorType: name.startsWith("rh") ? "RH" : "Technique" } })));
+    userIds.push(...people.map((u) => u.id));
+    const [rh1, rh2, rh3, rh4, tech1] = people;
+    const create = (body: object) => createEvent(request("/api/events", "POST", adminToken, { name: `${prefix}-flow`, quotaParticipants: 10, ...body }));
+    expect((await create({ nbEvalRh: 0, nbEvalTechnique: 0 })).status).toBe(400);
+    const id = (await (await create({ nbEvalRh: 2, nbEvalTechnique: 1 })).json()).event.id as number;
+    eventIds.push(id);
+
+    const base = `/api/events/${id}`;
+    const members = new Map<number, number>();
+    const add = async (user: { id: number; email: string; selectorType: string | null }, targetCandidates?: number) => {
+      const response = await addSelector(request(`${base}/selectors`, "POST", adminToken, { email: user.email, selectorType: user.selectorType, targetCandidates }), context(id));
+      expect(response.status).toBe(201);
+      members.set(user.id, (await response.json()).selector.id);
+    };
+    const params = (userId: number) => ({ params: Promise.resolve({ id: String(id), selectorId: String(members.get(userId)) }) });
+    const capacity = (userId: number, targetCandidates: number | null) =>
+      selectorPatch(request(`${base}/selectors/${members.get(userId)}`, "PATCH", adminToken, { targetCandidates }), params(userId));
+    const remove = (userId: number) => removeSelector(request(`${base}/selectors/${members.get(userId)}`, "DELETE", adminToken), params(userId));
+    const configure = (body: object) => configureEvent(request(base, "PATCH", adminToken, body), context(id));
+    const csv = "nom,prenom,email\n" + Array.from({ length: 30 }, (_, i) => `N,P,${prefix}-flow-${i}@example.com`).join("\n");
+    const loads = async () => Promise.all([...members.values()].map((eventSelectorId) => prisma.assignment.count({ where: { eventSelectorId } })));
+    const metrics = async () => (await (await managementGet(request(`${base}/configuration`, "GET", adminToken), context(id))).json()).metrics;
+
+    // Import is refused, atomically, until there are enough selectors and places.
+    expect((await upload(adminToken, csv, id)).status).toBe(409);
+    await add(rh1);
+    expect((await prisma.eventSelector.findUniqueOrThrow({ where: { id: members.get(rh1.id) } })).targetCandidates).toBeNull();
+    const tooFew = await upload(adminToken, csv, id);
+    expect(tooFew.status).toBe(409);
+    expect((await tooFew.json()).error).toContain("Ajoutez-en 1");
+    await add(rh2, 20);
+    await add(tech1);
+    const tooSmall = await upload(adminToken, csv, id);
+    expect(tooSmall.status).toBe(409);
+    expect((await tooSmall.json()).error).toContain("capacités");
+    expect(await prisma.candidate.count({ where: { eventId: id } })).toBe(0);
+    expect((await capacity(rh2.id, null)).status).toBe(200);
+    expect((await upload(adminToken, csv, id)).status).toBe(200);
+    expect(await metrics()).toMatchObject({ candidates: 30, unassigned: 0, missingRh: 0, missingTechnique: 0 });
+
+    // A selector added after the import receives a fair share.
+    await add(rh3);
+    expect(await loads()).toEqual([20, 20, 30, 20]);
+
+    // Impossible requirements are refused and change nothing.
+    expect((await configure({ nbEvalRh: 4 })).status).toBe(409);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id } })).nbEvalRh).toBe(2);
+    expect(await loads()).toEqual([20, 20, 30, 20]);
+    expect((await configure({ nbEvalRh: 0, nbEvalTechnique: 0 })).status).toBe(400);
+    // Lowering then raising the requirement trims and refills before the selection starts.
+    expect((await configure({ nbEvalRh: 1 })).status).toBe(200);
+    expect(await prisma.assignment.count({ where: { eventSelector: { eventId: id, selectorType: "RH" } } })).toBe(30);
+    expect((await configure({ nbEvalRh: 2 })).status).toBe(200);
+    expect((await metrics()).missingRh).toBe(0);
+
+    // The only technical selector cannot leave yet; capacity may shrink only if others can absorb it.
+    expect((await remove(tech1.id)).status).toBe(409);
+    expect((await capacity(rh1.id, 5)).status).toBe(200);
+    expect((await capacity(rh2.id, 5)).status).toBe(409);
+    expect((await metrics()).missingRh).toBe(0);
+
+    // After the first evaluation: nothing is removed, and leaving is allowed with a warning.
+    const assignment = await prisma.assignment.findFirstOrThrow({ where: { eventSelectorId: members.get(tech1.id) } });
+    const token = await signSession({ userId: tech1.id, email: tech1.email, isSuperAdmin: false });
+    expect((await evaluate(request("/api/evaluations", "POST", token, { candidateId: assignment.candidateId, decision: "accepter" }))).status).toBe(200);
+    expect((await capacity(rh3.id, 1)).status).toBe(409);
+    const before = (await prisma.assignment.findMany({ where: { candidate: { eventId: id } }, select: { id: true } })).map((a) => a.id);
+    await add(rh4);
+    expect(await prisma.assignment.count({ where: { id: { in: before } } })).toBe(before.length);
+    const left = await remove(tech1.id);
+    expect(left.status).toBe(200);
+    expect((await left.json()).warning).toContain("Technique");
+  }, 60000);
   it("revokes a deactivated user even with a previously issued session", async () => {
     await prisma.user.update({
       where: { id: outsiderId },

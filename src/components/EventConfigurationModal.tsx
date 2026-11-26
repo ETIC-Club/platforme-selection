@@ -23,6 +23,7 @@ export interface EventConfiguration {
   };
   permissions: Record<string, string[]>;
   fields: string[];
+  selectors?: Array<{ selectorType: string }>;
 }
 
 interface Props {
@@ -117,7 +118,8 @@ export function EventConfigurationModal({ eventId, data, onClose, onSaved }: Pro
               <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </label>
           </fieldset>
-          {!closed && <p className={styles.hint}>Augmenter le nombre d’évaluations complète automatiquement les affectations. Le diminuer ne retire aucune affectation existante.</p>}
+          {!closed && data.selectors && <p className={styles.hint}>Sélecteurs actifs : {TYPES.map((type) => `${data.selectors!.filter((s) => s.selectorType === type).length} ${type}`).join(" · ")}. Avec des candidatures importées, on ne peut pas exiger plus d’évaluations qu’il n’y a de sélecteurs.</p>}
+          {!closed && <p className={styles.hint}>Les affectations sont mises à jour automatiquement. Tant qu’aucune évaluation n’est enregistrée, elles sont rééquilibrées ; ensuite, aucune affectation n’est retirée.</p>}
 
           <h3>Informations visibles par type de sélecteur</h3>
           <p className={styles.hint}>Décochez tous les champs pour ne communiquer aucune donnée de profil à ce type.</p>

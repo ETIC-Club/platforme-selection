@@ -43,8 +43,10 @@ export const POST = withApiAuth(
       !["RH", "Technique"].includes(body.selectorType)
     )
       throw new HttpError(400, "Email et type de sélecteur requis.");
-    const targetCandidates = Number(body.targetCandidates ?? 20);
-    if (!Number.isSafeInteger(targetCandidates) || targetCandidates < 1)
+    // Omitted, null or empty: automatic capacity.
+    const targetCandidates = body.targetCandidates === undefined || body.targetCandidates === null || body.targetCandidates === ""
+      ? null : Number(body.targetCandidates);
+    if (targetCandidates !== null && (!Number.isSafeInteger(targetCandidates) || targetCandidates < 1))
       throw new HttpError(400, "Quota invalide.");
     const selector = await prisma.$transaction(
       async (tx) => {

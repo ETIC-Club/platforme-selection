@@ -77,7 +77,8 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
       if (res.ok) {
         const selectorName =
           omittingSelector.user.fullName || omittingSelector.user.email;
-        setToastMessage(`✓ ${selectorName} a été retiré de l'événement.`);
+        const data = await res.json().catch(() => ({}));
+        setToastMessage(`✓ ${selectorName} a été retiré de l'événement.${data.warning ? ` ${data.warning}` : ""}`);
         setOmittingSelector(null);
         setRefreshKey((k) => k + 1);
       } else {
@@ -535,8 +536,12 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
                   s.user.email.toLowerCase(),
                 )}
                 onClose={() => setShowAddModal(false)}
-                onSelectorAdded={() => {
-                  setToastMessage("✓ Sélecteur ajouté avec succès.");
+                onSelectorAdded={(count) => {
+                  setToastMessage(
+                    count > 1
+                      ? `✓ ${count} sélecteurs ajoutés avec succès.`
+                      : "✓ Sélecteur ajouté avec succès.",
+                  );
                   setRefreshKey((k) => k + 1);
                 }}
               />

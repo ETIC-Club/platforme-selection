@@ -93,7 +93,7 @@ model EventSelector {
   userId       Int          @map("user_id")
   selectorType SelectorType @map("selector_type")
   isActive     Boolean      @default(true) @map("is_active")
-  targetCandidates Int      @default(20) @map("target_candidates")
+  targetCandidates Int?     @map("target_candidates") // null = automatic
   addedBy      Int?         @map("added_by")
   addedAt      DateTime     @default(now()) @map("added_at")
   assignments  Assignment[]

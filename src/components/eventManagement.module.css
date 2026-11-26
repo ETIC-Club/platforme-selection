@@ -39,3 +39,8 @@
 .header p { margin-bottom: 0; }
 .stats strong { font-variant-numeric: tabular-nums; letter-spacing: -.8px; }
 .scroll th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-muted); }
+
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ok { color: #086357; }
+.todo { color: #9c2333; font-weight: 600; }
+.scroll td.short { color: #9c2333; background: #fff0f2; font-weight: 700; }

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getActor, withApiAuth, HttpError, lockEvent } from "@/lib/auth";
-import { distributeAssignments } from "@/lib/assignments";
+import { distributeAssignments, eventCoverage } from "@/lib/assignments";
+import { rejectShortage, worsens } from "@/lib/assignment-guard";
 import { DENY_ALL, safeFieldName } from "@/lib/field-policy";
 import { normalizeSheetUrl } from "@/lib/google-sheets";
 
@@ -83,9 +84,15 @@ export const PATCH = withApiAuth(
             await tx.eventFieldVisibility.createMany({ data: (names.length ? names : [DENY_ALL]).map((fieldName) => ({ eventId: id, selectorType, fieldName })) });
           }
         }
+        const before = await eventCoverage(tx, id);
         const updated = await tx.event.update({ where: { id }, data });
-        if (updated.status === "en_cours")
-          await distributeAssignments(tx, id, actor.id);
+        if ((body.nbEvalRh !== undefined || body.nbEvalTechnique !== undefined) && updated.nbEvalRh + updated.nbEvalTechnique < 1)
+          throw new HttpError(400, "Demandez au moins une évaluation (RH ou Technique) par candidature.");
+        if (updated.status === "en_cours") {
+          const after = await distributeAssignments(tx, id, actor.id);
+          if (worsens(before, after))
+            rejectShortage("Configuration refusée : des candidatures n’auraient plus assez d’évaluateurs.", after);
+        }
         await tx.log.create({
           data: {
             userId: actor.id,

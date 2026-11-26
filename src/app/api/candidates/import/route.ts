@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { withApiAuth, getActor, lockEvent, HttpError } from "@/lib/auth";
 import { parseCandidateCsv } from "@/lib/csv-import";
 import { distributeAssignments } from "@/lib/assignments";
+import { hasShortage, rejectShortage } from "@/lib/assignment-guard";
 
 export const POST = withApiAuth(async (request: NextRequest) => {
   const actor = await getActor();
@@ -65,6 +66,8 @@ export const POST = withApiAuth(async (request: NextRequest) => {
         inserted += saved.count;
       }
       const coverage = await distributeAssignments(tx, eventId, actor.id);
+      if (inserted > 0 && hasShortage(coverage))
+        rejectShortage("Import annulé, aucune candidature enregistrée : toutes n’auraient pas leurs évaluateurs.", coverage);
       await tx.event.update({
         where: { id: eventId },
         data: { csvOriginalFilename: file.name, csvColumns: parsed.headers },

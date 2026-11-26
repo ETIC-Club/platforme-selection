@@ -35,7 +35,9 @@ Seed scripts are development fixtures. Do not run them against a production data
 
 Every business API requires a signed session and reloads the user's current active account and permissions. Administrators manage users, events, final decisions, imports, and exports. Selectors can read only events with an active membership and candidates assigned to that membership. They submit evaluations under their own identity; evaluation updates never change the administrator's final decision.
 
-An event's RH/technical evaluation requirements determine assignment distribution. A selector's `targetCandidates` is a workload cap, separate from the number actually assigned. Adding/reactivating a selector, changing evaluation requirements, or importing candidates distributes available work up to those caps. A shortage of selectors/capacity can leave candidates partially assigned; increase capacity or add selectors to fill it. Existing evaluations are never moved or deleted during redistribution.
+An event's RH/technical evaluation requirements (at least one in total) determine assignment distribution. A selector's capacity (`targetCandidates`) is optional: empty means automatic. Assignments are spread fairly, and while no evaluation has been recorded they are also trimmed and rebalanced after every configuration change. Once evaluations exist, assignments are only added.
+
+Candidates are never silently left without evaluators: a CSV import is rejected entirely unless every candidate can receive the required number, and configuration or capacity changes that would create a shortage are refused with the reason. Before the selection starts, removing a selector without a possible replacement is refused too; afterwards it is allowed and returns a warning.
 
 Removing a selector deactivates their membership. Removing a user deactivates their account and memberships, revokes existing sessions on subsequent requests, and preserves evaluation history. Role changes preserve old memberships and create new memberships for another event/track. Closed-event candidate imports, evaluations, and final decisions are rejected.
 

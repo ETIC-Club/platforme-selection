@@ -14,6 +14,8 @@ import styles from "./AddSelectorModal.module.css";
 //   - Search by name OR by email
 //   - Automatically excludes users already assigned to this event
 //   - Automatically maps selector role (RH or Technique) from user
+//   - Several selectors can be picked in one go; they are added one after
+//     another so a failure for one user never blocks the others
 // ────────────────────────────────────────────────────────────────
 
 interface EventOption {
@@ -34,10 +36,14 @@ interface AddSelectorModalProps {
   existingSelectorUserIds?: number[];
   existingSelectorEmails?: string[];
   onClose: () => void;
-  onSelectorAdded: () => void;
+  /** Called after at least one selector was added, with how many succeeded. */
+  onSelectorAdded: (count: number) => void;
 }
 
 type RoleFilter = "all" | "dev" | "rh";
+
+const isRhUser = (u: UserOption) =>
+  u.roleType === "selector_rh" || u.role.toLowerCase().includes("rh");
 
 export function AddSelectorModal({
   eventId: fixedEventId,
@@ -62,8 +68,8 @@ export function AddSelectorModal({
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [showDropdown, setShowDropdown] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
-  const [targetCandidates, setTargetCandidates] = useState<string>("20");
+  const [selectedUsers, setSelectedUsers] = useState<UserOption[]>([]);
+  const [targetCandidates, setTargetCandidates] = useState<string>(""); // empty = automatic
 
   const comboboxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -168,9 +174,12 @@ export function AddSelectorModal({
   // Filter users: exclude existing selectors in this event + apply role & search query
   const filteredUsers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const pickedIds = new Set(selectedUsers.map((u) => u.id));
 
     return allUsers.filter((u) => {
       if (u.roleType === "admin") return false;
+      // Already picked in this modal: shown in the list below, not suggested again
+      if (pickedIds.has(u.id)) return false;
       // 1. DO NOT DISPLAY people that are already in the event
       if (existingUserIdsSet.has(u.id)) return false;
       if (normalizedExistingEmails.has(u.email.toLowerCase().trim()))
@@ -199,26 +208,39 @@ export function AddSelectorModal({
     normalizedExistingEmails,
     roleFilter,
     searchQuery,
+    selectedUsers,
   ]);
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
-    setSelectedUser(null);
     setShowDropdown(true);
     setHighlightedIndex(-1);
   };
 
+  // Picking a user keeps the search open so the next one can be chosen right away.
   const handleSelectUser = (user: UserOption) => {
-    setSelectedUser(user);
+    setSelectedUsers((current) =>
+      current.some((u) => u.id === user.id) ? current : [...current, user],
+    );
     setSearchQuery("");
-    setShowDropdown(false);
+    setShowDropdown(true);
+    setHighlightedIndex(-1);
+    inputRef.current?.focus();
   };
 
-  const handleClearSelected = () => {
-    setSelectedUser(null);
+  const handleRemoveSelected = (userId: number) => {
+    setSelectedUsers((current) => current.filter((u) => u.id !== userId));
+  };
+
+  // Adds every user currently matching the type filter and search text.
+  const handleSelectAllResults = () => {
+    setSelectedUsers((current) => [
+      ...current,
+      ...filteredUsers.filter((u) => !current.some((c) => c.id === u.id)),
+    ]);
     setSearchQuery("");
     setShowDropdown(false);
-    inputRef.current?.focus();
+    setHighlightedIndex(-1);
   };
 
   const handleComboKeyDown = (e: React.KeyboardEvent) => {
@@ -283,58 +305,67 @@ export function AddSelectorModal({
       return;
     }
 
-    if (!selectedUser) {
-      setError("Veuillez sélectionner un utilisateur dans la liste.");
+    if (selectedUsers.length === 0) {
+      setError("Veuillez sélectionner au moins un utilisateur dans la liste.");
       return;
     }
 
-    // Automatically derive selector type from user role:
-    const isRh =
-      selectedUser.roleType === "selector_rh" ||
-      selectedUser.role.toLowerCase().includes("rh");
-    const derivedSelectorType: "RH" | "Technique" = isRh ? "RH" : "Technique";
-
-    const quota = parseInt(targetCandidates, 10);
-    if (isNaN(quota) || quota <= 0) {
+    const quota = targetCandidates.trim() === "" ? null : Number(targetCandidates);
+    if (quota !== null && (!Number.isInteger(quota) || quota <= 0)) {
       setError(
-        "Veuillez saisir un nombre valide de candidats à évaluer (minimum 1).",
+        "La capacité doit être un nombre entier d’au moins 1, ou vide (automatique).",
       );
       return;
     }
 
     setSubmitting(true);
-    try {
-      const res = await fetch(`/api/events/${targetEventId}/selectors`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: selectedUser.email,
-          fullName: selectedUser.name || undefined,
-          selectorType: derivedSelectorType,
-          targetCandidates: quota,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || `Erreur serveur (${res.status}).`);
-        return;
+    // One request per selector, in order: each one re-balances the assignments
+    // under the event lock, and a failure for one user must not stop the others.
+    const failures: Array<{ user: UserOption; message: string }> = [];
+    let added = 0;
+    for (const user of selectedUsers) {
+      try {
+        const res = await fetch(`/api/events/${targetEventId}/selectors`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: user.email,
+            fullName: user.name || undefined,
+            // Selector type is derived from the user's role.
+            selectorType: isRhUser(user) ? "RH" : "Technique",
+            targetCandidates: quota,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) added++;
+        else
+          failures.push({
+            user,
+            message: data.error || `Erreur serveur (${res.status}).`,
+          });
+      } catch {
+        failures.push({
+          user,
+          message: "Erreur réseau. Vérifiez votre connexion et réessayez.",
+        });
       }
-
-      onSelectorAdded();
-      onClose();
-    } catch {
-      setError("Erreur réseau. Vérifiez votre connexion et réessayez.");
-    } finally {
-      setSubmitting(false);
     }
-  };
+    setSubmitting(false);
 
-  const selectedIsRh =
-    selectedUser &&
-    (selectedUser.roleType === "selector_rh" ||
-      selectedUser.role.toLowerCase().includes("rh"));
+    if (added > 0) onSelectorAdded(added);
+    if (failures.length === 0) {
+      onClose();
+      return;
+    }
+    // Keep only the users that failed so the admin can fix and retry them.
+    setSelectedUsers(failures.map((f) => f.user));
+    setError(
+      (added > 0
+        ? `${added} sélecteur${added > 1 ? "s ajoutés" : " ajouté"}. Échec pour :\n`
+        : "") +
+        failures.map((f) => `• ${f.user.name || f.user.email} : ${f.message}`).join("\n"),
+    );
+  };
 
   return (
     <Dialog onDismiss={onClose} busy={submitting} aria-label="Ajouter un sélecteur"
@@ -444,7 +475,7 @@ export function AddSelectorModal({
 
           {/* ── Searchable Combobox: By Name or Email ──────────── */}
           <div className={styles.field}>
-            <label>Rechercher un utilisateur (par nom ou email) *</label>
+            <label>Rechercher des utilisateurs (par nom ou email) *</label>
             <div className={styles.comboboxWrapper} ref={comboboxRef}>
               <div className={styles.comboboxInputRow}>
                 <input
@@ -460,7 +491,7 @@ export function AddSelectorModal({
                   aria-expanded={showDropdown}
                   aria-controls="selector-user-options"
                   aria-autocomplete="list"
-                  disabled={!!selectedUser}
+                  disabled={submitting}
                 />
                 {loadingUsers && (
                   <div className={styles.comboboxSpinner}>
@@ -470,7 +501,7 @@ export function AddSelectorModal({
                     />
                   </div>
                 )}
-                {searchQuery && !selectedUser && (
+                {searchQuery && (
                   <button
                     type="button"
                     className={styles.comboboxClearBtn}
@@ -487,7 +518,7 @@ export function AddSelectorModal({
               </div>
 
               {/* Suggestions Dropdown */}
-              {showDropdown && !selectedUser && filteredUsers.length > 0 && (
+              {showDropdown && filteredUsers.length > 0 && (
                 <ul
                   id="selector-user-options"
                   className={styles.comboboxDropdown}
@@ -547,7 +578,6 @@ export function AddSelectorModal({
               )}
 
               {showDropdown &&
-                !selectedUser &&
                 filteredUsers.length === 0 &&
                 !loadingUsers && (
                   <div
@@ -566,43 +596,79 @@ export function AddSelectorModal({
             </div>
           </div>
 
-          {/* Selected User Preview Card */}
-          {selectedUser && (
-            <div className={styles.selectedUserCard}>
-              <div className={styles.comboboxOptionAvatar}>
-                {getInitials(selectedUser.name, selectedUser.email)}
+          {filteredUsers.length > 1 && (
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={handleSelectAllResults}
+              disabled={submitting}
+            >
+              Sélectionner tous les résultats ({filteredUsers.length})
+            </button>
+          )}
+
+          {/* Selected users (several can be added at once) */}
+          {selectedUsers.length > 0 && (
+            <div className={styles.field}>
+              <div className={styles.selectedHeader}>
+                <label>
+                  {selectedUsers.length} sélecteur
+                  {selectedUsers.length > 1 ? "s" : ""} sélectionné
+                  {selectedUsers.length > 1 ? "s" : ""}
+                </label>
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => setSelectedUsers([])}
+                  disabled={submitting}
+                >
+                  Tout retirer
+                </button>
               </div>
-              <div className={styles.selectedUserInfo}>
-                <span className={styles.selectedUserName}>
-                  {selectedUser.name || selectedUser.email}
-                </span>
-                <span className={styles.selectedUserEmail}>
-                  {selectedUser.email}
-                </span>
-              </div>
-              <span
-                className={`${styles.optionRoleBadge} ${
-                  selectedIsRh ? styles.optionRoleRh : styles.optionRoleDev
-                }`}
-              >
-                {selectedIsRh ? "RH" : "DEV"}
-              </span>
-              <button
-                type="button"
-                className={styles.unselectBtn}
-                onClick={handleClearSelected}
-                title="Changer d'utilisateur"
-                aria-label="Changer d'utilisateur"
-              >
-                ✕
-              </button>
+              <ul className={styles.selectedList} aria-label="Sélecteurs à ajouter">
+                {selectedUsers.map((user) => {
+                  const isRh = isRhUser(user);
+                  return (
+                    <li key={user.id} className={styles.selectedUserCard}>
+                      <div className={styles.comboboxOptionAvatar}>
+                        {getInitials(user.name, user.email)}
+                      </div>
+                      <div className={styles.selectedUserInfo}>
+                        <span className={styles.selectedUserName}>
+                          {user.name || user.email}
+                        </span>
+                        <span className={styles.selectedUserEmail}>
+                          {user.email}
+                        </span>
+                      </div>
+                      <span
+                        className={`${styles.optionRoleBadge} ${
+                          isRh ? styles.optionRoleRh : styles.optionRoleDev
+                        }`}
+                      >
+                        {isRh ? "RH" : "DEV"}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.unselectBtn}
+                        onClick={() => handleRemoveSelected(user.id)}
+                        disabled={submitting}
+                        title="Retirer de la sélection"
+                        aria-label={`Retirer ${user.name || user.email}`}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
 
           {/* ── Nombre de candidats à évaluer (Quota) ──────────── */}
           <div className={styles.field}>
             <label htmlFor="targetCandidatesInput">
-              Nombre de candidats à évaluer *
+              Capacité maximale par sélecteur (optionnel)
             </label>
             <input
               id="targetCandidatesInput"
@@ -611,18 +677,17 @@ export function AddSelectorModal({
               max={9999}
               value={targetCandidates}
               onChange={(e) => setTargetCandidates(e.target.value)}
-              placeholder="Ex: 20"
-              required
+              placeholder="Automatique"
               disabled={submitting}
             />
             <span className={styles.fieldHelper}>
-              Nombre de candidats que ce sélecteur devra évaluer pour cet
-              événement.
+              Laissez vide (recommandé) pour répartir automatiquement toutes les
+              candidatures entre les sélecteurs.
             </span>
           </div>
 
           {error && (
-            <div className={styles.errorBanner} role="alert">
+            <div className={styles.errorBanner} role="alert" style={{ whiteSpace: "pre-line" }}>
               {error}
             </div>
           )}
@@ -630,17 +695,21 @@ export function AddSelectorModal({
           <button
             type="submit"
             className={styles.submitButton}
-            disabled={submitting || !selectedUser}
+            disabled={submitting || selectedUsers.length === 0}
           >
             {submitting ? (
               <>
                 <span className={styles.spinner} />
                 <span>Ajout en cours...</span>
               </>
-            ) : selectedUser ? (
-              <span>Ajouter {selectedUser.name || selectedUser.email}</span>
+            ) : selectedUsers.length === 1 ? (
+              <span>
+                Ajouter {selectedUsers[0].name || selectedUsers[0].email}
+              </span>
+            ) : selectedUsers.length > 1 ? (
+              <span>Ajouter {selectedUsers.length} sélecteurs</span>
             ) : (
-              <span>Sélectionnez un utilisateur</span>
+              <span>Sélectionnez au moins un utilisateur</span>
             )}
           </button>
         </form>

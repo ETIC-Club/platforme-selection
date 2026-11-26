@@ -94,6 +94,11 @@ function AddEventModalForm({
       return;
     }
 
+    if (rhNum + techNum < 1) {
+      setError("Demandez au moins une évaluation (RH ou Technique) par candidature.");
+      return;
+    }
+
     // Build payload matching POST /api/events API specification
     const body: Record<string, unknown> = {
       name: trimmedName,
@@ -265,6 +270,12 @@ function AddEventModalForm({
               />
             </div>
           </div>
+
+          <p style={{ margin: "-4px 0 0", fontSize: "12px", lineHeight: 1.5, color: "#6b7280" }}>
+            Avant d’importer les candidatures, il faudra au moins{" "}
+            <strong>{Number(nbEvalRh) || 0} sélecteur(s) RH</strong> et{" "}
+            <strong>{Number(nbEvalTechnique) || 0} sélecteur(s) technique(s)</strong>.
+          </p>
 
           {/* Row 4: Description */}
           <div className={styles.field}>

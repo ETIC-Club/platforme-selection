@@ -10,7 +10,7 @@ const actionNames: Record<string, string> = {
   LOGIN: "Connexion", LOGOUT: "Déconnexion", CREATE_EVENT: "Événement créé", UPDATE_EVENT: "Événement modifié",
   ARCHIVE_EVENT: "Événement archivé", CLOSE_EVENT: "Événement clôturé", IMPORT_CANDIDATES: "Import CSV",
   CREATE_SELECTOR: "Sélecteur ajouté", UPDATE_SELECTOR: "Sélecteur modifié", REACTIVATE_SELECTOR: "Sélecteur réactivé",
-  REMOVE_SELECTOR: "Sélecteur retiré", ASSIGN_CANDIDATE: "Candidature affectée", SUBMIT_EVALUATION: "Évaluation enregistrée",
+  REMOVE_SELECTOR: "Sélecteur retiré", ASSIGN_CANDIDATE: "Candidature affectée", UNASSIGN_CANDIDATE: "Affectation retirée", RESET_CAPACITY: "Capacités automatiques", SUBMIT_EVALUATION: "Évaluation enregistrée",
   UPDATE_EVALUATION: "Évaluation modifiée", FINAL_DECISION: "Décision finale", EXPORT_CSV: "Export CSV", EXPORT_SHEETS: "Export Google Sheets",
   CREATE_USER: "Utilisateur créé", UPDATE_USER: "Utilisateur modifié", DEACTIVATE_USER: "Utilisateur désactivé",
 };
