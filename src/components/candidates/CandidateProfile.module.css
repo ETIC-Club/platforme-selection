@@ -336,3 +336,8 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+
+.finalDecision { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding: 14px 16px; border: 1px solid #dce5e5; border-radius: 12px; background: #f8fbfa; }
+.finalDecision > span { font-size: 13px; font-weight: 700; color: #24323c; }
+.finalDecision > span + span { flex: 0 0 170px; }
+.finalDecisionError { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff0f2; color: #9c2333; font-size: 13px; }

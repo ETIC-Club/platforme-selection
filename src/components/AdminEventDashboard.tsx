@@ -4,10 +4,10 @@ import Link from "next/link";
 import type { eventManagement } from "@/lib/event-management";
 import { CsvImportModal } from "./CsvImportModal";
 import { CloseEventModal } from "./CloseEventModal";
+import { EventConfigurationModal } from "./EventConfigurationModal";
 import styles from "./eventManagement.module.css";
 
 type Management = Awaited<ReturnType<typeof eventManagement>>;
-const fieldLabels: Record<string, string> = { nom: "Nom", prenom: "Prénom", email: "Adresse e-mail", telephone: "Téléphone", education: "Formation", ecole: "École", competences: "Compétences", bio: "Présentation", motivation: "Motivation", disponibilite: "Disponibilités", souhait: "Souhait", cvUrl: "CV", githubUrl: "Profil GitHub", projets: "Projets" };
 
 export function AdminEventDashboard({ eventId }: { eventId: number }) {
   const [data, setData] = useState<Management | null>(null);
@@ -18,8 +18,6 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
   const [importOpen, setImportOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [configurationOpen, setConfigurationOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", description: "", quotaParticipants: 1, nbEvalRh: 1, nbEvalTechnique: 1, googleSheetUrl: "" });
-  const [permissions, setPermissions] = useState<Record<string, string[]>>({ RH: [], Technique: [] });
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/events/${eventId}/configuration`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
@@ -27,9 +25,6 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
       if (!response.ok) throw new Error(value.error || "Chargement impossible.");
       if (controller.signal.aborted) return;
       setData(value);
-      setForm({ name: value.event.name, description: value.event.description ?? "", quotaParticipants: value.event.quotaParticipants ?? 1,
-        nbEvalRh: value.event.nbEvalRh, nbEvalTechnique: value.event.nbEvalTechnique, googleSheetUrl: value.event.googleSheetUrl ?? "" });
-      setPermissions(value.permissions);
     }).catch((err) => { if (!controller.signal.aborted) setError(err.message); });
     return () => controller.abort();
   }, [eventId, version]);
@@ -57,7 +52,7 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
   return <section className={styles.container}>
     <header className={styles.header}><div><h1>{event.name}</h1><p>{closed ? "Événement clôturé · Consultation et export" : "Administration de la sélection"}{event.archivedAt ? " · Archivé" : ""}</p></div>
       <div className={styles.actions}>
-        <button onClick={() => setConfigurationOpen((value) => !value)}>Configuration</button>
+        <button aria-haspopup="dialog" onClick={() => setConfigurationOpen(true)}>Configuration</button>
         {!closed && <><button onClick={() => setImportOpen(true)}>Importer un CSV</button><button disabled={busy} onClick={() => setCloseOpen(true)}>Clôturer l’événement</button></>}
         {closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/export`, "POST", {})}>Exporter vers Google Sheets</button>}
       </div>
@@ -67,20 +62,8 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     <section className={styles.panel}><h2>Progression des évaluations</h2><p>Seules les participations actives comptent dans la progression. Les anciennes évaluations restent dans l’historique.</p>
       {[['RH', m.rhCompleted, m.rhRequired], ['Technique', m.techCompleted, m.techRequired]].map(([label, done, required]) => <label key={label}>{label} : {done} / {required}<progress value={Number(done)} max={Number(required) || 1} /></label>)}
     </section>
-    {configurationOpen && <form className={styles.panel} onSubmit={(e) => { e.preventDefault(); void mutate(`/api/events/${eventId}`, "PATCH", { ...form, permissions }); }}>
-      <h2>Configuration de l’événement</h2>
-      <fieldset disabled={closed || busy} className={styles.formGrid}>
-        <label>Nom<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Maximum de participants<input type="number" min="1" required value={form.quotaParticipants} onChange={(e) => setForm({ ...form, quotaParticipants: Number(e.target.value) })} /></label>
-        <label>Évaluations RH par candidat<input type="number" min="0" required value={form.nbEvalRh} onChange={(e) => setForm({ ...form, nbEvalRh: Number(e.target.value) })} /></label>
-        <label>Évaluations techniques par candidat<input type="number" min="0" required value={form.nbEvalTechnique} onChange={(e) => setForm({ ...form, nbEvalTechnique: Number(e.target.value) })} /></label>
-        <label>Google Sheet initial<input type="url" value={form.googleSheetUrl} placeholder="https://docs.google.com/spreadsheets/d/…" onChange={(e) => setForm({ ...form, googleSheetUrl: e.target.value })} /></label>
-        <label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-      </fieldset>
-      <h3>Informations autorisées par type</h3><p>Décochez tous les champs pour ne communiquer aucune donnée de profil à ce type.</p>
-      <div className={styles.policyGrid}>{["RH", "Technique"].map((type) => <fieldset disabled={closed || busy} key={type}><legend>{type}</legend>{data.fields.map((field) => <label className={styles.checkbox} key={field}><input type="checkbox" checked={permissions[type]?.includes(field) ?? false} onChange={(e) => setPermissions({ ...permissions, [type]: e.target.checked ? [...permissions[type], field] : permissions[type].filter((key) => key !== field) })} />{fieldLabels[field] ?? field.replaceAll("_", " ")}</label>)}</fieldset>)}</div>
-      {!closed && <button disabled={busy} type="submit">Enregistrer la configuration</button>}
-    </form>}
+    {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
+      onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); }} />}
     <section className={styles.panel}>
       <div className={styles.header}><h2>Affectations et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Compléter les affectations</button>}</div></div>
       <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `Capacité insuffisante : ${m.missingRh} affectations RH et ${m.missingTechnique} techniques manquantes. Ajoutez des sélecteurs ou augmentez leur capacité.` : "Tous les postes d’évaluation sont affectés."}</p>

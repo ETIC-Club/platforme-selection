@@ -7,6 +7,15 @@ export function spreadsheetIdFromUrl(value: string | null | undefined) {
   return match[1];
 }
 
+// Called when an admin saves an event, so a typo is caught immediately instead of
+// at export time. An empty value is allowed (the link can be added later).
+export function normalizeSheetUrl(value: string): string {
+  const url = value.trim();
+  if (url && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]+(?:[/?#]|$)/.test(url))
+    throw new HttpError(400, "Lien Google Sheet invalide. Format attendu : https://docs.google.com/spreadsheets/d/…");
+  return url;
+}
+
 // A single atomic batch creates the tab and writes literal strings. Retrying the
 // same export checks its stored tab ID before sending another batch.
 export async function writeSelectionTab(input: { spreadsheetId: string; sheetId: number; title: string; values: string[][] }) {

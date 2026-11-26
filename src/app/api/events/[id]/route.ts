@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActor, withApiAuth, HttpError, lockEvent } from "@/lib/auth";
 import { distributeAssignments } from "@/lib/assignments";
 import { DENY_ALL, safeFieldName } from "@/lib/field-policy";
+import { normalizeSheetUrl } from "@/lib/google-sheets";
 
 export const GET = withApiAuth(
   async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
@@ -59,7 +60,7 @@ export const PATCH = withApiAuth(
       if (body[key] !== undefined) {
         if (typeof body[key] !== "string")
           throw new HttpError(400, "Texte invalide.");
-        data[key] = body[key];
+        data[key] = key === "googleSheetUrl" ? normalizeSheetUrl(body[key]) : body[key];
       }
     if (
       body.status !== undefined &&

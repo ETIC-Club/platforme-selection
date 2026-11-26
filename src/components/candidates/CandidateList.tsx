@@ -256,6 +256,34 @@ function CandidateListContent({
               )
             : 0;
 
+        const decisionControl = (
+          <CustomDropdown
+            className={styles.decisionDropdown}
+            value={
+              c.finalStatus === null
+                ? "none"
+                : c.finalStatus === "accepte"
+                  ? "accepted"
+                  : c.finalStatus === "refuse"
+                    ? "refused"
+                    : "pending"
+            }
+            placeholder="Décision finale"
+            ariaLabel={`Décision finale pour ${c.fullName}`}
+            onChange={(val) =>
+              handleDecisionChange(
+                c.id,
+                val as "accepted" | "refused" | "pending" | "none",
+              )
+            }
+            options={[
+              { label: "En attente", value: "pending", color: "#58665f", bgColor: "#f0f1f3" },
+              { label: "Acceptée", value: "accepted", color: "#146b4d", bgColor: "#e5f7ed" },
+              { label: "Refusée", value: "refused", color: "#C1333F", bgColor: "#faeaea" },
+            ]}
+          />
+        );
+
         return (
           <div key={c.id} className={styles.row}>
             <div
@@ -316,48 +344,7 @@ function CandidateListContent({
                   </div>
                 </div>
 
-                {showDecisionControl ? (
-                  <CustomDropdown
-                    className={styles.decisionDropdown}
-                    value={
-                      c.finalStatus === null
-                        ? "none"
-                        : c.finalStatus === "accepte"
-                          ? "accepted"
-                          : c.finalStatus === "refuse"
-                            ? "refused"
-                            : "pending"
-                    }
-                    placeholder="Décision finale"
-                    ariaLabel={`Décision finale pour ${c.fullName}`}
-                    onChange={(val) =>
-                      handleDecisionChange(
-                        c.id,
-                        val as "accepted" | "refused" | "pending" | "none",
-                      )
-                    }
-                    options={[
-                      {
-                        label: "En attente",
-                        value: "pending",
-                        color: "#58665f",
-                        bgColor: "#f0f1f3",
-                      },
-                      {
-                        label: "Acceptée",
-                        value: "accepted",
-                        color: "#146b4d",
-                        bgColor: "#e5f7ed",
-                      },
-                      {
-                        label: "Refusée",
-                        value: "refused",
-                        color: "#C1333F",
-                        bgColor: "#faeaea",
-                      },
-                    ]}
-                  />
-                ) : (
+                {showDecisionControl ? decisionControl : (
                   <div style={{ flex: "0 0 150px" }} />
                 )}
               </>
@@ -381,7 +368,9 @@ function CandidateListContent({
                   <span>Commentaires</span>
                 </div>
 
-                {!c.finalStatus || c.finalStatus === "en_attente" ? (
+                {/* An admin must be able to revise a final decision (e.g. undo an
+                    accidental acceptance), so the same control is used here. */}
+                {showDecisionControl ? decisionControl : !c.finalStatus || c.finalStatus === "en_attente" ? (
                   <span className={`${styles.badge} ${styles.badgePending}`}>
                     • En attente
                   </span>
@@ -409,7 +398,7 @@ function CandidateListContent({
                           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                           <polyline points="22 4 12 14.01 9 11.01"></polyline>
                         </svg>
-                        Accepted
+                        Acceptée
                       </>
                     ) : (
                       "✕ Refusée"

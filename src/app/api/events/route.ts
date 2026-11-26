@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getActor, withApiAuth, HttpError } from "@/lib/auth";
 import { getActiveEvents } from "@/services/dataService";
 import { DEFAULT_FIELDS } from "@/lib/field-policy";
+import { normalizeSheetUrl } from "@/lib/google-sheets";
 
 export const GET = withApiAuth(async (request: NextRequest) => {
   const actor = await getActor();
@@ -47,13 +48,14 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     typeof body.googleSheetUrl !== "string"
   )
     throw new HttpError(400, "Lien invalide.");
+  const googleSheetUrl = body.googleSheetUrl === undefined ? undefined : normalizeSheetUrl(body.googleSheetUrl);
   const event = await prisma.$transaction(async (tx) => {
     const saved = await tx.event.create({
       data: {
         name: body.name.trim(),
         quotaParticipants: body.quotaParticipants,
         description: body.description,
-        googleSheetUrl: body.googleSheetUrl,
+        googleSheetUrl,
         nbEvalRh: body.nbEvalRh ?? 1,
         nbEvalTechnique: body.nbEvalTechnique ?? 1,
         createdBy: actor.id,

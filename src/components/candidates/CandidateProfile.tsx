@@ -10,6 +10,7 @@ import Link from "next/link";
 import { MapPin, Mail, Phone, FileText } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { SelectorCandidatesView } from "@/components/SelectorCandidatesView";
+import CustomDropdown from "@/components/CustomDropdown";
 
 interface Props {
   candidate: CandidateDetail;
@@ -62,9 +63,40 @@ function getInitials(name: string) {
   );
 }
 
+type FinalStatus = CandidateDetail["finalStatus"];
+type ApiDecision = "accepted" | "refused" | "pending";
+const FINAL_TO_API: Record<string, ApiDecision> = { accepte: "accepted", refuse: "refused", en_attente: "pending" };
+const API_TO_FINAL: Record<ApiDecision, string> = { accepted: "accepte", refused: "refuse", pending: "en_attente" };
+const FINAL_LABEL: Record<string, string> = { accepte: "Acceptée", refuse: "Refusée", en_attente: "En attente" };
+
 export function CandidateProfile({ candidate, eventId }: Props) {
   const [activeTab, setActiveTab] = useState<TabType>("information");
+  const [finalStatus, setFinalStatus] = useState<FinalStatus>(candidate.finalStatus);
+  const [decisionError, setDecisionError] = useState("");
+  const [savingDecision, setSavingDecision] = useState(false);
   const { user } = useAuth();
+
+  // The admin can revise the final decision at any time while the event is open
+  // (the API refuses it once closed or when the participant quota is reached).
+  const changeFinalStatus = async (value: ApiDecision) => {
+    if (savingDecision) return;
+    setSavingDecision(true);
+    setDecisionError("");
+    try {
+      const response = await fetch(`/api/candidates/${candidate.id}/decision`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: value }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Décision non enregistrée.");
+      setFinalStatus(API_TO_FINAL[value]);
+    } catch (err) {
+      setDecisionError(err instanceof Error ? err.message : "Erreur réseau. Réessayez.");
+    } finally {
+      setSavingDecision(false);
+    }
+  };
 
   if (user && user.role !== "SUPER_ADMIN") return (
     <DashboardLayout hideSearch selectionMode eventContext={{ id: eventId, name: `Event #${eventId}` }}>
@@ -421,6 +453,22 @@ export function CandidateProfile({ candidate, eventId }: Props) {
 
                 {activeTab === "décisions" && (
                   <div>
+                    <div className={styles.finalDecision}>
+                      <span>Décision finale</span>
+                      <CustomDropdown
+                        ariaLabel="Décision finale"
+                        placeholder="Non décidée"
+                        disabled={savingDecision}
+                        value={finalStatus ? FINAL_TO_API[finalStatus] ?? "pending" : "none"}
+                        onChange={(value) => void changeFinalStatus(value as ApiDecision)}
+                        options={[
+                          { label: "En attente", value: "pending", color: "#58665f", bgColor: "#f0f1f3" },
+                          { label: "Acceptée", value: "accepted", color: "#146b4d", bgColor: "#e5f7ed" },
+                          { label: "Refusée", value: "refused", color: "#C1333F", bgColor: "#faeaea" },
+                        ]}
+                      />
+                      {decisionError && <p role="alert" className={styles.finalDecisionError}>{decisionError}</p>}
+                    </div>
                     {candidate.evaluations.length === 0 ? (
                       <p className={styles.infoLabel}>
                         Aucune décision pour le moment.
@@ -493,7 +541,7 @@ export function CandidateProfile({ candidate, eventId }: Props) {
                       </div>
                     </div>
 
-                    {candidate.finalStatus && (
+                    {finalStatus && (
                       <div className={styles.historyItem}>
                         <div
                           className={`${styles.historyIcon} ${styles.historyIconStatus}`}
@@ -514,13 +562,7 @@ export function CandidateProfile({ candidate, eventId }: Props) {
                         </div>
                         <div className={styles.historyContent}>
                           <div className={styles.historyTitle}>
-                            Statut final &quot;
-                            {candidate.finalStatus === "accepte"
-                              ? "Accepted"
-                              : candidate.finalStatus === "refuse"
-                                ? "Refused"
-                                : "Pending"}
-                            &quot; atteint
+                            Statut final &quot;{FINAL_LABEL[finalStatus] ?? finalStatus}&quot; atteint
                           </div>
                         </div>
                       </div>
