@@ -1,4 +1,4 @@
-<!-- BEGIN:nextjs-agent-rules -->
+9<!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
 
@@ -17,3 +17,4 @@ Always apply the guidelines from [`~/.gemini/config/skills/interactive-code-ment
 2. **Implementation with Intent:** Keep code clean; place deep-dive explanations outside code blocks.
 3. **Pedagogical Breakdown:** Provide Core Mechanism, Key Syntax & Idioms, and Gotchas & Alternatives.
 4. **Interactive Knowledge Check:** Include a lightweight thought experiment or question for non-trivial concepts.
+this commit is made from cherea hh
