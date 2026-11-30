@@ -1201,90 +1201,6 @@
    USER DETAILS MODAL
    ========================= */
 
-.detailsOverlay {
-  position: fixed;
-
-  inset: 0;
-
-  z-index: 1000;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  padding: 20px;
-
-  background: rgba(20, 20, 25, 0.35);
-
-  backdrop-filter: blur(3px);
-
-  animation: detailsOverlayAppear 0.2s ease-out;
-}
-
-.detailsModal {
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-  position: relative;
-
-  width: 440px;
-  max-width: 100%;
-
-  padding: 32px;
-
-  border-radius: 18px;
-
-  background: #ffffff;
-
-  box-shadow:
-    0 25px 60px rgba(0, 0, 0, 0.18);
-
-  box-sizing: border-box;
-
-  animation: detailsModalAppear 0.2s ease-out;
-}
-
-.detailsClose {
-  position: absolute;
-
-  top: 14px;
-  right: 16px;
-
-  width: 34px;
-  height: 34px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 0;
-  border-radius: 8px;
-
-  background: transparent;
-
-  color: #77777f;
-
-  font-size: 24px;
-
-  cursor: pointer;
-}
-
-.detailsClose:hover {
-  background: #f3f3f3;
-
-  color: #222;
-}
-
-.detailsModal h2 {
-  margin: 0 0 24px;
-
-  color: #202025;
-
-  font-family: var(--font-primary);
-
-  font-size: 22px;
-  font-weight: 700;
-}
-
 .detailsAvatar {
   width: 64px;
   height: 64px;
@@ -1374,75 +1290,6 @@
   grid-column: 1 / -1;
 }
 
-.detailsActionsRow {
-  display: flex;
-  gap: 12px;
-  width: 100%;
-  margin-top: 24px;
-}
-
-.detailsEditButton {
-  composes: primary from "../../../components/primaryAction.module.css";
-  width: 100%;
-  height: 44px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  margin-top: 20px;
-
-  border: 0;
-
-  color: #ffffff;
-
-  font-size: 13px;
-  font-weight: 700;
-
-  cursor: pointer;
-  box-sizing: border-box;
-
-}
-
-.detailsEditButton:hover {
-  opacity: 0.9;
-}
-
-.detailsEditButton:active {
-  transform: scale(0.98);
-}
-
-.detailsDeleteButton {
-  flex: 1;
-  height: 42px;
-
-  border: 1px solid #fecaca;
-  border-radius: 9px;
-
-  background: #fef2f2;
-
-  color: #dc2626;
-
-  font-family: var(--font-primary);
-
-  font-size: 12px;
-  font-weight: 700;
-
-  cursor: pointer;
-
-  transition: all 0.15s ease;
-}
-
-.detailsDeleteButton:hover {
-  background: #fee2e2;
-  color: #b91c1c;
-  border-color: #f87171;
-}
-
-.detailsDeleteButton:active {
-  transform: scale(0.98);
-}
-
 /* =========================
    DETAILS ANIMATIONS
    ========================= */
@@ -1474,9 +1321,6 @@
    ========================= */
 
 @media (max-width: 500px) {
-  .detailsModal {
-    padding: 26px 20px;
-  }
 
   .detailsGrid {
     grid-template-columns: 1fr;

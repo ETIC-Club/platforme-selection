@@ -1,9 +1,8 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
 import { useEffect, useState } from "react";
-import styles from "../admin/users/AddUserModal.module.css";
 
 type User = {
   id: number;
@@ -44,6 +43,7 @@ function EditUserModalForm({
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,17 +89,18 @@ function EditUserModalForm({
     }
 
     if (!name.trim()) {
-      alert("Veuillez entrer le nom.");
+      setError("Veuillez entrer le nom.");
       return;
     }
 
     if (!email.trim()) {
-      alert("Veuillez entrer l'adresse e-mail.");
+      setError("Veuillez entrer l'adresse e-mail.");
       return;
     }
 
     try {
       setIsSaving(true);
+      setError("");
 
       const response = await fetch("/api/users", {
         method: "PATCH",
@@ -118,14 +119,14 @@ function EditUserModalForm({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "Impossible de modifier l'utilisateur.");
+        setError(data.error || "Impossible de modifier l'utilisateur.");
         return;
       }
 
       await onUserUpdated();
       onClose();
     } catch {
-      alert(
+      setError(
         "Une erreur est survenue lors de la modification de l'utilisateur.",
       );
     } finally {
@@ -134,122 +135,35 @@ function EditUserModalForm({
   };
 
   return (
-    <Dialog onDismiss={onClose} busy={isSaving} aria-label="Modifier un utilisateur"
-      className={`${styles.overlay} ${
-        isOpen ? styles.overlayOpen : styles.overlayClosing
-      }`}
-      onMouseDown={onClose}
-    >
-      <div
-        className={`${styles.modal} ${
-          isOpen ? styles.modalOpen : styles.modalClosing
-        }`}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={onClose}
-          aria-label="Fermer"
-        >
-          ×
-        </button>
-
-        <h2>Modifier l&apos;utilisateur</h2>
-
-        <form onSubmit={handleSubmit}>
-          <div className={styles.field}>
-            <label htmlFor="editName">Nom complet</label>
-
-            <input
-              id="editName"
-              type="text"
-              placeholder="Entrez le nom complet"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={isSaving}
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="editEmail">Adresse e-mail</label>
-
-            <div className={styles.inputWithIcon}>
-              <span>✉</span>
-
-              <input
-                id="editEmail"
-                type="email"
-                placeholder="nom@exemple.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isSaving}
-              />
-            </div>
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="editRole">Role</label>
-
-            <select
-              id="editRole"
-              value={role}
-              onChange={(e) => {
-                const selectedRole = e.target.value;
-
-                setRole(selectedRole);
-
-                if (selectedRole === "Admin" || selectedRole === "DEV") {
-                  setEvent("");
-                }
-              }}
-              disabled={isSaving}
-            >
-              {roles.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {isSelector && (
-            <div className={styles.field}>
-              <label htmlFor="editEvent">
-                Événement du sélecteur (optionnel)
-              </label>
-
-              <select
-                id="editEvent"
-                value={event}
-                onChange={(e) => setEvent(e.target.value)}
-                disabled={isSaving || eventsLoading}
-              >
-                <option value="">
-                  {eventsLoading
-                    ? "Chargement des événements..."
-                    : "Aucun événement (optionnel)"}
-                </option>
-
-                {events.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className={styles.submitButton}
-            disabled={isSaving}
-          >
-            {isSaving ? "Modification..." : "modifier l'utilisateur"}
-          </button>
-        </form>
-      </div>
-    </Dialog>
+    <Modal title="Modifier l’utilisateur" onClose={onClose} busy={isSaving} closeOnBackdrop onSubmit={handleSubmit} error={error}
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={isSaving}>Annuler</button>
+        <button type="submit" className={modal.primary} disabled={isSaving}>{isSaving ? "Modification…" : "Modifier l’utilisateur"}</button>
+      </>}>
+      <fieldset className={modal.grid} disabled={isSaving}>
+        <label className={`${modal.field} ${modal.wide}`}>Nom complet
+          <input type="text" placeholder="Entrez le nom complet" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className={`${modal.field} ${modal.wide}`}>Adresse e-mail
+          <input type="email" placeholder="nom@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className={`${modal.field} ${modal.wide}`}>Rôle
+          <select value={role} onChange={(e) => {
+            const selectedRole = e.target.value;
+            setRole(selectedRole);
+            if (selectedRole === "Admin" || selectedRole === "DEV") setEvent("");
+          }}>
+            {roles.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        {isSelector && <label className={`${modal.field} ${modal.wide}`}>Événement du sélecteur (optionnel)
+          <select value={event} onChange={(e) => setEvent(e.target.value)} disabled={eventsLoading}>
+            <option value="">{eventsLoading ? "Chargement des événements…" : "Aucun événement (optionnel)"}</option>
+            {events.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+          </select>
+        </label>}
+      </fieldset>
+    </Modal>
   );
 }
 export default function EditUserModal(props: EditUserModalProps) {

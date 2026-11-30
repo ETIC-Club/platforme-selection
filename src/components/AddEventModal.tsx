@@ -1,19 +1,10 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
-import React, { useState, useEffect } from "react";
-import styles from "./AddEventModal.module.css";
+import React, { useState } from "react";
 
-// ────────────────────────────────────────────────────────────────
-// AddEventModal — Modal to create a new event via POST /api/events
-//
-// Matches the exact design system and mechanics of AddUserModal:
-//   - Frosted backdrop & smooth scale-fade transition
-//   - Responsive 2-column input rows
-//   - Styled inputs, icon adornments, custom category dropdown
-//   - Client-side validation & server error handling
-// ────────────────────────────────────────────────────────────────
+// AddEventModal — creates an event via POST /api/events.
 
 interface AddEventModalProps {
   isOpen: boolean;
@@ -44,18 +35,6 @@ function AddEventModalForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-
-  // Sync rendering with isOpen for entry/exit animations (matches AddUserModal)
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [submitting, isOpen, onClose]);
 
   if (!isOpen) {
     return null;
@@ -160,161 +139,44 @@ function AddEventModalForm({
 
 
   return (
-    <Dialog onDismiss={onClose} busy={submitting} aria-label="Ajouter un événement"
-      className={`${styles.overlay} ${
-        isOpen ? styles.overlayOpen : styles.overlayClosing
-      }`}
-      onMouseDown={onClose}
-    >
-      <div
-        className={`${styles.modal} ${
-          isOpen ? styles.modalOpen : styles.modalClosing
-        }`}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={onClose}
-          aria-label="Fermer"
-          disabled={submitting}
-        >
-          ×
+    <Modal title="Ajouter un événement" onClose={onClose} busy={submitting} closeOnBackdrop onSubmit={handleSubmit} error={error}
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={submitting}>Annuler</button>
+        <button type="submit" className={modal.primary} disabled={submitting}>
+          {submitting ? <><span className={modal.spinner} />Création de l’événement…</> : "Ajouter l’événement"}
         </button>
-
-        <h2>Ajouter un événement</h2>
-
-        <form onSubmit={handleSubmit}>
-          {/* Row 1: Nom & Catégorie */}
-          <div className={styles.row}>
-            <div className={styles.field}>
-              <label htmlFor="eventName">Nom de l&apos;événement *</label>
-              <input
-                id="eventName"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: Training Camp XIV"
-                required
-                disabled={submitting}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="eventCategory">Type d’événement</label>
-              <select id="eventCategory" value={category} disabled={submitting} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </div>
-          </div>
-
-          {/* Row 2: Quota & Lien Google Sheet */}
-          <div className={styles.row}>
-            <div className={styles.field}>
-              <label htmlFor="eventQuota">Quota de participants *</label>
-              <input
-                id="eventQuota"
-                type="number"
-                value={quota}
-                onChange={(e) => setQuota(e.target.value)}
-                placeholder="Ex: 60"
-                min="1"
-                required
-                disabled={submitting}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="eventSheet">Lien Google Sheet (Optionnel)</label>
-              <div className={styles.inputWithIcon}>
-                <span aria-hidden="true">🔗</span>
-                <input
-                  id="eventSheet"
-                  type="url"
-                  value={googleSheetUrl}
-                  onChange={(e) => setGoogleSheetUrl(e.target.value)}
-                  placeholder="https://docs.google.com/spreadsheets/..."
-                  disabled={submitting}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3: Évaluations RH & Techniques requises */}
-          <div className={styles.row}>
-            <div className={styles.field}>
-              <label htmlFor="nbEvalRh">Évaluations RH requises</label>
-              <input
-                id="nbEvalRh"
-                type="number"
-                value={nbEvalRh}
-                onChange={(e) => setNbEvalRh(e.target.value)}
-                placeholder="1"
-                min="0"
-                disabled={submitting}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="nbEvalTech">
-                Évaluations Techniques requises
-              </label>
-              <input
-                id="nbEvalTech"
-                type="number"
-                value={nbEvalTechnique}
-                onChange={(e) => setNbEvalTechnique(e.target.value)}
-                placeholder="1"
-                min="0"
-                disabled={submitting}
-              />
-            </div>
-          </div>
-
-          <p style={{ margin: "-4px 0 0", fontSize: "12px", lineHeight: 1.5, color: "#6b7280" }}>
-            Avant d’importer les candidatures, il faudra au moins{" "}
-            <strong>{Number(nbEvalRh) || 0} sélecteur(s) RH</strong> et{" "}
-            <strong>{Number(nbEvalTechnique) || 0} sélecteur(s) technique(s)</strong>.
-          </p>
-
-          {/* Row 4: Description */}
-          <div className={styles.field}>
-            <label htmlFor="eventDescription">Description (Optionnelle)</label>
-            <textarea
-              id="eventDescription"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description brève de l'événement et objectifs..."
-              rows={3}
-              disabled={submitting}
-            />
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className={styles.errorBanner} role="alert">
-              {error}
-            </div>
-          )}
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            className={styles.submitButton}
-            disabled={submitting}
-          >
-            {submitting ? (
-              <>
-                <span className={styles.spinner} />
-                <span>Création de l&apos;événement...</span>
-              </>
-            ) : (
-              <span>Ajouter l&apos;événement</span>
-            )}
-          </button>
-        </form>
-      </div>
-    </Dialog>
+      </>}>
+      <fieldset className={modal.grid} disabled={submitting}>
+        <label className={modal.field}>Nom de l’événement *
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Training Camp XIV" required />
+        </label>
+        <label className={modal.field}>Type d’événement
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            {CATEGORY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className={modal.field}>Quota de participants *
+          <input type="number" min="1" value={quota} onChange={(e) => setQuota(e.target.value)} placeholder="Ex: 60" required />
+        </label>
+        <label className={modal.field}>Lien Google Sheet (optionnel)
+          <input type="url" value={googleSheetUrl} onChange={(e) => setGoogleSheetUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/..." />
+        </label>
+        <label className={modal.field}>Évaluations RH requises
+          <input type="number" min="0" value={nbEvalRh} onChange={(e) => setNbEvalRh(e.target.value)} placeholder="1" />
+        </label>
+        <label className={modal.field}>Évaluations techniques requises
+          <input type="number" min="0" value={nbEvalTechnique} onChange={(e) => setNbEvalTechnique(e.target.value)} placeholder="1" />
+        </label>
+        <p className={`${modal.hint} ${modal.wide}`}>
+          Avant d’importer les candidatures, il faudra au moins{" "}
+          <strong>{Number(nbEvalRh) || 0} sélecteur(s) RH</strong> et{" "}
+          <strong>{Number(nbEvalTechnique) || 0} sélecteur(s) technique(s)</strong>.
+        </p>
+        <label className={`${modal.field} ${modal.wide}`}>Description (optionnelle)
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description brève de l’événement et objectifs..." rows={3} />
+        </label>
+      </fieldset>
+    </Modal>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { useAuth } from "@/context/AuthContext";
 import styles from "../admin/history/history.module.css";
@@ -904,127 +904,11 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
       ========================= */}
 
       {isDetailsModalOpen && selectedEvent && (
-        <Dialog aria-label="Détails de l’événement" onDismiss={closeDetailsModal} className={styles.detailsOverlay} onClick={closeDetailsModal}>
-          <div
-            className={styles.detailsModal}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className={styles.detailsHeader}>
-              <div>
-                <h2>{selectedEvent.title}</h2>
-
-                <p>{selectedEvent.subtitle}</p>
-              </div>
-
-              <button
-                type="button"
-                className={styles.detailsClose}
-                onClick={closeDetailsModal}
-                aria-label="Close event details"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className={styles.detailsGrid}>
-              <div className={styles.detailsItem}>
-                <span>Category</span>
-
-                <strong>
-                  {selectedEvent.category === "hackathons"
-                    ? "Hackathon"
-                    : "Workshop"}
-                </strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Date</span>
-
-                <strong>{selectedEvent.date}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Required participants</span>
-
-                <strong>{selectedEvent.required}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Candidates</span>
-
-                <strong>{selectedEvent.candidatesCount}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Evaluations</span>
-
-                <strong>{selectedEvent.evaluationsCount}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Accepted</span>
-
-                <strong>{selectedEvent.acceptedCount}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Rejected</span>
-
-                <strong>{selectedEvent.rejectedCount}</strong>
-              </div>
-
-              <div className={styles.detailsItem}>
-                <span>Selection Rate</span>
-
-                <strong>
-                  {selectedEvent.candidatesCount > 0
-                    ? Math.round(
-                        (selectedEvent.acceptedCount /
-                          selectedEvent.candidatesCount) *
-                          100,
-                      )
-                    : selectedEvent.satisfaction}
-                  %
-                </strong>
-              </div>
-            </div>
-
-            <div className={styles.detailsSatisfaction}>
-              <div className={styles.detailsSatisfactionHeader}>
-                <span>Selection Rate (Accepted / Total)</span>
-
-                <strong>
-                  {selectedEvent.candidatesCount > 0
-                    ? Math.round(
-                        (selectedEvent.acceptedCount /
-                          selectedEvent.candidatesCount) *
-                          100,
-                      )
-                    : selectedEvent.satisfaction}
-                  %
-                </strong>
-              </div>
-
-              <div className={styles.detailsProgress}>
-                <div
-                  style={{
-                    width: `${
-                      selectedEvent.candidatesCount > 0
-                        ? Math.round(
-                            (selectedEvent.acceptedCount /
-                              selectedEvent.candidatesCount) *
-                              100,
-                          )
-                        : selectedEvent.satisfaction
-                    }%`,
-                  }}
-                />
-              </div>
-            </div>
-
+        <Modal title={selectedEvent.title} subtitle={selectedEvent.subtitle} onClose={closeDetailsModal} closeOnBackdrop
+          footer={<>
             <button
               type="button"
-              className={styles.detailsCommentButton}
+              className={modal.secondary}
               onClick={() => {
                 const eventToOpen = selectedEvent;
                 setIsDetailsModalOpen(false);
@@ -1035,9 +919,104 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
             >
               View comments
             </button>
-            {user?.role === "SUPER_ADMIN" && <Link className={styles.detailsCommentButton} href={`/events/${selectedEvent.id}`}>Tableau de bord et exports</Link>}
+            {user?.role === "SUPER_ADMIN" && <Link className={modal.primary} href={`/events/${selectedEvent.id}`}>Tableau de bord et exports</Link>}
+          </>}>
+        <div className={styles.detailsGrid}>
+          <div className={styles.detailsItem}>
+            <span>Category</span>
+
+            <strong>
+              {selectedEvent.category === "hackathons"
+                ? "Hackathon"
+                : "Workshop"}
+            </strong>
           </div>
-        </Dialog>
+
+          <div className={styles.detailsItem}>
+            <span>Date</span>
+
+            <strong>{selectedEvent.date}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Required participants</span>
+
+            <strong>{selectedEvent.required}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Candidates</span>
+
+            <strong>{selectedEvent.candidatesCount}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Evaluations</span>
+
+            <strong>{selectedEvent.evaluationsCount}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Accepted</span>
+
+            <strong>{selectedEvent.acceptedCount}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Rejected</span>
+
+            <strong>{selectedEvent.rejectedCount}</strong>
+          </div>
+
+          <div className={styles.detailsItem}>
+            <span>Selection Rate</span>
+
+            <strong>
+              {selectedEvent.candidatesCount > 0
+                ? Math.round(
+                    (selectedEvent.acceptedCount /
+                      selectedEvent.candidatesCount) *
+                      100,
+                  )
+                : selectedEvent.satisfaction}
+              %
+            </strong>
+          </div>
+        </div>
+
+        <div className={styles.detailsSatisfaction}>
+          <div className={styles.detailsSatisfactionHeader}>
+            <span>Selection Rate (Accepted / Total)</span>
+
+            <strong>
+              {selectedEvent.candidatesCount > 0
+                ? Math.round(
+                    (selectedEvent.acceptedCount /
+                      selectedEvent.candidatesCount) *
+                      100,
+                  )
+                : selectedEvent.satisfaction}
+              %
+            </strong>
+          </div>
+
+          <div className={styles.detailsProgress}>
+            <div
+              style={{
+                width: `${
+                  selectedEvent.candidatesCount > 0
+                    ? Math.round(
+                        (selectedEvent.acceptedCount /
+                          selectedEvent.candidatesCount) *
+                          100,
+                      )
+                    : selectedEvent.satisfaction
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+        </Modal>
       )}
 
       {/* =========================
@@ -1045,100 +1024,69 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
       ========================= */}
 
       {isCommentModalOpen && selectedEvent && (
-        <Dialog aria-label="Commentaires de l’événement" onDismiss={closeCommentModal} busy={isSubmittingComment} className={styles.commentOverlay} onClick={closeCommentModal}>
-          <div
-            className={styles.commentModal}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className={styles.commentHeader}>
-              <div>
-                <h2>Event comments</h2>
+        <Modal title="Event comments" subtitle={selectedEvent.title} onClose={closeCommentModal} busy={isSubmittingComment} closeOnBackdrop error={commentError}
+          footer={<>
+            <button type="button" className={modal.secondary} onClick={closeCommentModal} disabled={isSubmittingComment}>Annuler</button>
+            <button
+              type="button"
+              className={modal.primary}
+              onClick={handleSubmitComment}
+              disabled={isSubmittingComment || !newComment.trim()}
+            >
+              {isSubmittingComment ? "Sending..." : "Add comment"}
+            </button>
+          </>}>
+        <div className={styles.commentsList}>
+          {isLoadingComments ? (
+            <div className={styles.commentsEmpty}>Loading comments...</div>
+          ) : comments.length === 0 ? (
+            <div className={styles.commentsEmpty}>No comments yet.</div>
+          ) : (
+            <>
+              {visibleComments.map((comment) => (
+                <div className={styles.commentItem} key={comment.id}>
+                  <div className={styles.commentItemHeader}>
+                    <strong>
+                      {comment.user?.fullName ||
+                        comment.user?.email ||
+                        "User"}
+                    </strong>
 
-                <p>{selectedEvent.title}</p>
-              </div>
+                    <span>
+                      {new Date(comment.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
 
-              <button
-                type="button"
-                className={styles.commentClose}
-                onClick={closeCommentModal}
-                disabled={isSubmittingComment}
-                aria-label="Close comments"
-              >
-                ×
-              </button>
-            </div>
+                  <p>{comment.comment}</p>
+                </div>
+              ))}
 
-            <div className={styles.commentsList}>
-              {isLoadingComments ? (
-                <div className={styles.commentsEmpty}>Loading comments...</div>
-              ) : comments.length === 0 ? (
-                <div className={styles.commentsEmpty}>No comments yet.</div>
-              ) : (
-                <>
-                  {visibleComments.map((comment) => (
-                    <div className={styles.commentItem} key={comment.id}>
-                      <div className={styles.commentItemHeader}>
-                        <strong>
-                          {comment.user?.fullName ||
-                            comment.user?.email ||
-                            "User"}
-                        </strong>
-
-                        <span>
-                          {new Date(comment.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-
-                      <p>{comment.comment}</p>
-                    </div>
-                  ))}
-
-                  {comments.length > COMMENTS_PREVIEW_LIMIT && (
-                    <button
-                      type="button"
-                      className={styles.viewAllComments}
-                      onClick={() => setShowAllComments((current) => !current)}
-                    >
-                      {showAllComments
-                        ? "Show fewer comments"
-                        : `View all ${comments.length} comments`}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className={styles.commentForm}>
-              <textarea
-                value={newComment}
-                onChange={(event) => setNewComment(event.target.value)}
-                placeholder="Write your feedback..."
-                maxLength={1000}
-                disabled={isSubmittingComment}
-              />
-
-              {commentError && (
-                <p className={styles.commentError}>{commentError}</p>
-              )}
-
-              <div className={styles.commentFormFooter}>
-                <span>
-                  {newComment.length}
-                  /1000
-                </span>
-
+              {comments.length > COMMENTS_PREVIEW_LIMIT && (
                 <button
                   type="button"
-                  className={styles.commentSubmit}
-                  onClick={handleSubmitComment}
-                  disabled={isSubmittingComment || !newComment.trim()}
+                  className={styles.viewAllComments}
+                  onClick={() => setShowAllComments((current) => !current)}
                 >
-                  {isSubmittingComment ? "Sending..." : "Add comment"}
+                  {showAllComments
+                    ? "Show fewer comments"
+                    : `View all ${comments.length} comments`}
                 </button>
-              </div>
-            </div>
-          </div>
-        </Dialog>
+              )}
+            </>
+          )}
+        </div>
+          <label className={modal.field}>
+            New comment
+            <textarea
+              value={newComment}
+              onChange={(event) => setNewComment(event.target.value)}
+              placeholder="Write your feedback..."
+              maxLength={1000}
+              disabled={isSubmittingComment}
+            />
+          </label>
+          <p className={modal.hint}>{newComment.length}/1000</p>
+        </Modal>
       )}
     </div>
   );

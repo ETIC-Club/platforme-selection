@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 import styles from "./EventConfigurationModal.module.css";
 
 const fieldLabels: Record<string, string> = {
@@ -87,65 +87,50 @@ export function EventConfigurationModal({ eventId, data, onClose, onSaved }: Pro
   };
 
   return (
-    <Dialog onDismiss={onClose} busy={saving} className={styles.overlay} aria-labelledby="event-config-title">
-      <form className={styles.modal} onSubmit={submit}>
-        <header className={styles.header}>
-          <div>
-            <h2 id="event-config-title">Configuration de l’événement</h2>
-            <p>{closed ? "Événement clôturé : consultation uniquement." : "Corrigez les informations saisies à la création."}</p>
-          </div>
-          <button type="button" className={styles.close} onClick={onClose} disabled={saving} aria-label="Fermer">×</button>
-        </header>
+    <Modal size="large" title="Configuration de l’événement" onClose={onClose} busy={saving} onSubmit={submit} error={error}
+      subtitle={closed ? "Événement clôturé : consultation uniquement." : "Corrigez les informations saisies à la création."}
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={saving}>{closed ? "Fermer" : "Annuler"}</button>
+        {!closed && <button type="submit" className={modal.primary} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button>}
+      </>}>
+      <fieldset disabled={closed || saving} className={modal.grid}>
+        <label className={`${modal.field} ${modal.wide}`}>Nom de l’événement
+          <input required maxLength={200} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label className={modal.field}>Maximum de participants
+          <input type="number" required min="1" step="1" value={form.quotaParticipants} onChange={(e) => setForm({ ...form, quotaParticipants: e.target.value })} />
+        </label>
+        <label className={modal.field}>Lien du Google Sheet initial
+          <input type="url" placeholder="https://docs.google.com/spreadsheets/d/…" value={form.googleSheetUrl} onChange={(e) => setForm({ ...form, googleSheetUrl: e.target.value })} />
+        </label>
+        <label className={modal.field}>Évaluations RH par candidat
+          <input type="number" required min="0" step="1" value={form.nbEvalRh} onChange={(e) => setForm({ ...form, nbEvalRh: e.target.value })} />
+        </label>
+        <label className={modal.field}>Évaluations techniques par candidat
+          <input type="number" required min="0" step="1" value={form.nbEvalTechnique} onChange={(e) => setForm({ ...form, nbEvalTechnique: e.target.value })} />
+        </label>
+        <label className={`${modal.field} ${modal.wide}`}>Description
+          <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </label>
+      </fieldset>
+      {!closed && data.selectors && <p className={modal.hint}>Sélecteurs actifs : {TYPES.map((type) => `${data.selectors!.filter((s) => s.selectorType === type).length} ${type}`).join(" · ")}. Avec des candidatures importées, on ne peut pas exiger plus d’évaluations qu’il n’y a de sélecteurs.</p>}
+      {!closed && <p className={modal.hint}>Les affectations sont mises à jour automatiquement. Tant qu’aucune évaluation n’est enregistrée, elles sont rééquilibrées ; ensuite, aucune affectation n’est retirée.</p>}
 
-        <div className={styles.body}>
-          <fieldset disabled={closed || saving} className={styles.grid}>
-            <label className={styles.wide}>Nom de l’événement
-              <input required maxLength={200} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </label>
-            <label>Maximum de participants
-              <input type="number" required min="1" step="1" value={form.quotaParticipants} onChange={(e) => setForm({ ...form, quotaParticipants: e.target.value })} />
-            </label>
-            <label>Lien du Google Sheet initial
-              <input type="url" placeholder="https://docs.google.com/spreadsheets/d/…" value={form.googleSheetUrl} onChange={(e) => setForm({ ...form, googleSheetUrl: e.target.value })} />
-            </label>
-            <label>Évaluations RH par candidat
-              <input type="number" required min="0" step="1" value={form.nbEvalRh} onChange={(e) => setForm({ ...form, nbEvalRh: e.target.value })} />
-            </label>
-            <label>Évaluations techniques par candidat
-              <input type="number" required min="0" step="1" value={form.nbEvalTechnique} onChange={(e) => setForm({ ...form, nbEvalTechnique: e.target.value })} />
-            </label>
-            <label className={styles.wide}>Description
-              <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            </label>
-          </fieldset>
-          {!closed && data.selectors && <p className={styles.hint}>Sélecteurs actifs : {TYPES.map((type) => `${data.selectors!.filter((s) => s.selectorType === type).length} ${type}`).join(" · ")}. Avec des candidatures importées, on ne peut pas exiger plus d’évaluations qu’il n’y a de sélecteurs.</p>}
-          {!closed && <p className={styles.hint}>Les affectations sont mises à jour automatiquement. Tant qu’aucune évaluation n’est enregistrée, elles sont rééquilibrées ; ensuite, aucune affectation n’est retirée.</p>}
-
-          <h3>Informations visibles par type de sélecteur</h3>
-          <p className={styles.hint}>Décochez tous les champs pour ne communiquer aucune donnée de profil à ce type.</p>
-          <div className={styles.policy}>
-            {TYPES.map((type) => (
-              <fieldset key={type} disabled={closed || saving}>
-                <legend>{type}</legend>
-                {data.fields.map((field) => (
-                  <label className={styles.check} key={field}>
-                    <input type="checkbox" checked={permissions[type]?.includes(field) ?? false} onChange={(e) => toggleField(type, field, e.target.checked)} />
-                    {fieldLabels[field] ?? field.replaceAll("_", " ")}
-                  </label>
-                ))}
-              </fieldset>
+      <h3>Informations visibles par type de sélecteur</h3>
+      <p className={modal.hint}>Décochez tous les champs pour ne communiquer aucune donnée de profil à ce type.</p>
+      <div className={styles.policy}>
+        {TYPES.map((type) => (
+          <fieldset key={type} disabled={closed || saving}>
+            <legend>{type}</legend>
+            {data.fields.map((field) => (
+              <label className={styles.check} key={field}>
+                <input type="checkbox" checked={permissions[type]?.includes(field) ?? false} onChange={(e) => toggleField(type, field, e.target.checked)} />
+                {fieldLabels[field] ?? field.replaceAll("_", " ")}
+              </label>
             ))}
-          </div>
-        </div>
-
-        <footer className={styles.footer}>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
-          <div className={styles.actions}>
-            <button type="button" className={styles.secondary} onClick={onClose} disabled={saving}>{closed ? "Fermer" : "Annuler"}</button>
-            {!closed && <button type="submit" className={styles.primary} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button>}
-          </div>
-        </footer>
-      </form>
-    </Dialog>
+          </fieldset>
+        ))}
+      </div>
+    </Modal>
   );
 }

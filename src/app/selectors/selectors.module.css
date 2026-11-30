@@ -406,79 +406,14 @@
    CSV Import Modal
    ──────────────────────────────────────────────────────────────── */
 
-.modalOverlay {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-  animation: fadeIn 0.2s ease;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-.modalContent {
-  background-color: #FFFFFF;
-  border-radius: 16px;
-  width: 100%;
-  max-width: 560px;
-  max-height: 85vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-  animation: slideUp 0.25s ease;
-}
-
 @keyframes slideUp {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
-}
-
-.modalHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px 28px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.modalTitle {
-  font-family: var(--font-primary);
-  font-weight: 700;
-  font-size: 20px;
-  color: var(--color-secondary-black);
-}
-
-.modalCloseBtn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: none;
-  background: rgba(0, 0, 0, 0.04);
-  color: #6B7280;
-  font-size: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.modalCloseBtn:hover {
-  background: rgba(0, 0, 0, 0.08);
-  color: var(--color-secondary-black);
-}
-
-.modalBody {
-  padding: 20px 28px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }
 
 /* ── Drop Zone ────────────────────────────────────────────────── */
@@ -654,35 +589,6 @@
 }
 
 /* ── Import Button ────────────────────────────────────────────── */
-.importButton {
-  composes: primary from "../../components/primaryAction.module.css";
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-
-  color: #FFFFFF;
-  border: none;
-
-  padding: 12px 22px;
-
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-
-  width: 100%;
-}
-
-.importButton:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(2, 169, 162, 0.35);
-}
-
-.importButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-}
 
 /* ── Result Summary ───────────────────────────────────────────── */
 .resultSummary {

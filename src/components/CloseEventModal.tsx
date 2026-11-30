@@ -1,11 +1,11 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LockIcon, DownloadIcon, CheckCircleIcon } from "./Icons";
+import { DownloadIcon } from "./Icons";
 import styles from "./CloseEventModal.module.css";
 
 interface CloseEventModalProps {
@@ -38,9 +38,9 @@ export function CloseEventModal({
     setError(null);
 
     try {
+      // No body, so no JSON Content-Type: the API would try to parse it and fail.
       const response = await fetch(`/api/events/${eventId}/close`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
       });
 
       if (!response.ok) {
@@ -98,138 +98,61 @@ export function CloseEventModal({
     }
   };
 
-  return (
-    <Dialog onDismiss={onClose} busy={loading} aria-label="Clôturer l’événement"
-      className={styles.overlay}
-      onClick={() => !loading && onClose()}
-      aria-labelledby="close-event-title"
-    >
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        {!isSuccess ? (
-          <>
-            <div className={styles.headerIcon}>
-              <LockIcon width={24} height={24} />
-            </div>
-
-            <h2 id="close-event-title" className={styles.title}>
-              Clôturer l&apos;événement
-            </h2>
-
-            <p className={styles.description}>
-              Êtes-vous sûr de vouloir clôturer définitivement{" "}
-              <strong>{eventName}</strong> ?
-            </p>
-
-            <div className={styles.infoBox}>
-              <div className={styles.infoTitle}>
-                <DownloadIcon width={16} height={16} />
-                <span>Export automatique des résultats</span>
-              </div>
-              <p className={styles.infoText}>
-                La clôture génère et télécharge instantanément un fichier{" "}
-                <strong>.CSV</strong> contenant la liste de tous les{" "}
-                <strong>candidats acceptés</strong> avec leurs coordonnées
-                (Nom, Prénom, Email et Téléphone). L’export vers un nouvel onglet Google Sheets est disponible dans le tableau de bord après clôture.
-              </p>
-            </div>
-
-            {error && <div className={styles.errorMessage}>{error}</div>}
-
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                onClick={onClose}
-                disabled={loading}
-              >
-                Annuler
-              </button>
-
-              <button
-                type="button"
-                className={styles.confirmBtn}
-                onClick={handleCloseEvent}
-                disabled={loading}
-              >
-                {loading ? (
-                  <span>Exportation en cours...</span>
-                ) : (
-                  <>
-                    <DownloadIcon width={16} height={16} />
-                    <span>Clôturer & Exporter le CSV</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className={styles.successState}>
-            <div className={styles.successIcon}>
-              <CheckCircleIcon width={32} height={32} />
-            </div>
-
-            <h2 className={styles.title}>Événement clôturé avec succès !</h2>
-
-            <p className={styles.description}>
-              L&apos;événement a été clôturé et transféré dans la colonne de
-              l&apos;<strong>Historique</strong>. Le fichier CSV contenant
-              exclusivement les candidats acceptés a été téléchargé.
-            </p>
-
-            {exportStats && (
-              <div className={styles.statsCard}>
-                <div className={styles.statItem}>
-                  <span className={styles.statLabel}>
-                    Candidats admis exportés
-                  </span>
-                  <span className={styles.statValue}>
-                    {exportStats.acceptedCount}
-                  </span>
-                </div>
-                <div className={styles.statItem}>
-                  <span className={styles.statLabel}>Nouveau statut</span>
-                  <span
-                    className={styles.statValue}
-                    style={{ color: "#d97706" }}
-                  >
-                    Clôturé (Historique)
-                  </span>
-                </div>
-                <div className={styles.statItem}>
-                  <span className={styles.statLabel}>Fichier généré</span>
-                  <span className={styles.statFileName}>
-                    {exportStats.fileName}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className={styles.successActions}>
-              <Link href={`/events/${eventId}`} onClick={onClose}>Exporter vers Google Sheets depuis le tableau de bord</Link>
-              <button
-                type="button"
-                className={styles.finishBtn}
-                onClick={handleFinish}
-              >
-                Voir dans l&apos;Historique →
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                onClick={() => {
-                  onClose();
-                  if (typeof window !== "undefined") {
-                    router.push("/");
-                    router.refresh();
-                  }
-                }}
-              >
-                Retour aux Événements
-              </button>
-            </div>
+  if (!isSuccess)
+    return (
+      <Modal title="Clôturer l’événement" size="small" onClose={onClose} busy={loading} closeOnBackdrop error={error}
+        footer={<>
+          <button type="button" className={modal.secondary} onClick={onClose} disabled={loading}>Annuler</button>
+          <button type="button" className={modal.primary} onClick={handleCloseEvent} disabled={loading}>
+            {loading ? <><span className={modal.spinner} />Exportation en cours...</> : <><DownloadIcon width={16} height={16} />Clôturer & Exporter le CSV</>}
+          </button>
+        </>}>
+        <p className={modal.text}>Êtes-vous sûr de vouloir clôturer définitivement <strong>{eventName}</strong> ?</p>
+        <div className={styles.infoBox}>
+          <div className={styles.infoTitle}>
+            <DownloadIcon width={16} height={16} />
+            <span>Export automatique des résultats</span>
           </div>
-        )}
-      </div>
-    </Dialog>
+          <p className={styles.infoText}>
+            La clôture génère et télécharge instantanément un fichier <strong>.CSV</strong> contenant la liste de tous les{" "}
+            <strong>candidats acceptés</strong> avec leurs coordonnées (Nom, Prénom, Email et Téléphone). L’export vers un
+            nouvel onglet Google Sheets est disponible dans le tableau de bord après clôture.
+          </p>
+        </div>
+      </Modal>
+    );
+
+  return (
+    <Modal title="Événement clôturé avec succès !" size="small" onClose={onClose} closeOnBackdrop
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={() => { onClose(); router.push("/"); router.refresh(); }}>
+          Retour aux Événements
+        </button>
+        <button type="button" className={modal.primary} onClick={handleFinish}>Voir dans l’Historique →</button>
+      </>}>
+      <p className={modal.text}>
+        L’événement a été clôturé et transféré dans la colonne de l’<strong>Historique</strong>. Le fichier CSV contenant
+        exclusivement les candidats acceptés a été téléchargé.
+      </p>
+      {exportStats && (
+        <div className={styles.statsCard}>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>Candidats admis exportés</span>
+            <span className={styles.statValue}>{exportStats.acceptedCount}</span>
+          </div>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>Nouveau statut</span>
+            <span className={styles.statValue} style={{ color: "#d97706" }}>Clôturé (Historique)</span>
+          </div>
+          <div className={styles.statItem}>
+            <span className={styles.statLabel}>Fichier généré</span>
+            <span className={styles.statFileName}>{exportStats.fileName}</span>
+          </div>
+        </div>
+      )}
+      <Link className={styles.sheetLink} href={`/events/${eventId}`} onClick={onClose}>
+        Exporter vers Google Sheets depuis le tableau de bord
+      </Link>
+    </Modal>
   );
 }

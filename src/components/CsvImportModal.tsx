@@ -1,8 +1,8 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import Papa from "papaparse";
 import type { CsvImportResult, CsvImportRowError } from "@/lib/types";
 import styles from "../app/selectors/selectors.module.css";
@@ -42,24 +42,6 @@ export function CsvImportModal({
   const [result, setResult] = useState<CsvImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !importing) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [importing, onClose]);
-
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (e.target === overlayRef.current && !importing) {
-      onClose();
-    }
-  };
 
   const parsePreview = useCallback((csvFile: File) => {
     const reader = new FileReader();
@@ -205,229 +187,167 @@ export function CsvImportModal({
   };
 
   return (
-    <Dialog onDismiss={onClose} busy={importing} aria-label="Importer des candidats"
-      className={styles.modalOverlay}
-      ref={overlayRef}
-      onClick={handleOverlayClick}
-    >
-      <div className={styles.modalContent}>
-        <div className={styles.modalHeader}>
-          <h2 className={styles.modalTitle}>Importer des candidats</h2>
+    <Modal title="Importer des candidats" size="large" onClose={onClose} busy={importing} closeOnBackdrop error={error}
+      footer={!result ? <>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={importing}>Annuler</button>
+        <button type="button" className={modal.primary} onClick={handleImport} disabled={!file || importing} aria-label="Importer le fichier CSV">
+          {importing ? <><span className={modal.spinner} />Import en cours...</> : "Importer"}
+        </button>
+      </> : <button type="button" className={modal.primary} onClick={onClose}>Fermer</button>}>
+      {/* Template download link */}
+      <a
+        href="/candidates-template.csv"
+        download="candidates-template.csv"
+        className={styles.templateLink}
+        aria-label="Télécharger le modèle CSV"
+      >
+        📥 Télécharger le modèle CSV
+      </a>
+
+      {/* File drop zone */}
+      {!file ? (
+        <div
+          className={`${styles.dropZone} ${isDragging ? styles.dropZoneActive : ""}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          aria-label="Cliquez ou déposez un fichier CSV"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+        >
+          <div className={styles.dropZoneIcon}>📄</div>
+          <div className={styles.dropZoneText}>
+            Cliquez ou glissez un fichier CSV ici
+          </div>
+          <div className={styles.dropZoneSubtext}>
+            .csv uniquement — 5 Mo max — Séparateurs: virgule ou
+            point-virgule
+          </div>
+        </div>
+      ) : (
+        <div className={styles.selectedFile}>
+          <span>📄</span>
+          <span className={styles.selectedFileName}>{file.name}</span>
+          <span className={styles.selectedFileSize}>
+            {formatFileSize(file.size)}
+          </span>
           <button
             type="button"
-            className={styles.modalCloseBtn}
-            onClick={onClose}
-            aria-label="Fermer la modale"
+            className={styles.removeFileBtn}
+            onClick={removeFile}
+            aria-label="Retirer le fichier"
             disabled={importing}
           >
             ✕
           </button>
         </div>
+      )}
 
-        <div className={styles.modalBody}>
-          {/* Template download link */}
-          <a
-            href="/candidates-template.csv"
-            download="candidates-template.csv"
-            className={styles.templateLink}
-            aria-label="Télécharger le modèle CSV"
-          >
-            📥 Télécharger le modèle CSV
-          </a>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv"
+        onChange={handleInputChange}
+        style={{ display: "none" }}
+        aria-hidden="true"
+      />
 
-          {/* File drop zone */}
-          {!file ? (
-            <div
-              className={`${styles.dropZone} ${isDragging ? styles.dropZoneActive : ""}`}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              aria-label="Cliquez ou déposez un fichier CSV"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-            >
-              <div className={styles.dropZoneIcon}>📄</div>
-              <div className={styles.dropZoneText}>
-                Cliquez ou glissez un fichier CSV ici
-              </div>
-              <div className={styles.dropZoneSubtext}>
-                .csv uniquement — 5 Mo max — Séparateurs: virgule ou
-                point-virgule
-              </div>
-            </div>
-          ) : (
-            <div className={styles.selectedFile}>
-              <span>📄</span>
-              <span className={styles.selectedFileName}>{file.name}</span>
-              <span className={styles.selectedFileSize}>
-                {formatFileSize(file.size)}
-              </span>
-              <button
-                type="button"
-                className={styles.removeFileBtn}
-                onClick={removeFile}
-                aria-label="Retirer le fichier"
-                disabled={importing}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv"
-            onChange={handleInputChange}
-            style={{ display: "none" }}
-            aria-hidden="true"
-          />
-
-          {/* CSV Preview */}
-          {preview && !result && (
-            <div className={styles.previewSection}>
-              <div className={styles.previewTitle}>
-                Aperçu ({preview.totalRows} ligne
-                {preview.totalRows > 1 ? "s" : ""} détectée
-                {preview.totalRows > 1 ? "s" : ""})
-              </div>
-              <div style={{ overflowX: "auto" }}>
-                <table className={styles.previewTable}>
-                  <thead>
-                    <tr>
-                      {preview.headers.map((h) => (
-                        <th key={h}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.rows.map((row, i) => (
-                      <tr key={i}>
-                        {row.map((cell, j) => (
-                          <td key={j} title={cell}>
-                            {cell || "—"}
-                          </td>
-                        ))}
-                      </tr>
+      {/* CSV Preview */}
+      {preview && !result && (
+        <div className={styles.previewSection}>
+          <div className={styles.previewTitle}>
+            Aperçu ({preview.totalRows} ligne
+            {preview.totalRows > 1 ? "s" : ""} détectée
+            {preview.totalRows > 1 ? "s" : ""})
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table className={styles.previewTable}>
+              <thead>
+                <tr>
+                  {preview.headers.map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {preview.rows.map((row, i) => (
+                  <tr key={i}>
+                    {row.map((cell, j) => (
+                      <td key={j} title={cell}>
+                        {cell || "—"}
+                      </td>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-              {preview.totalRows > 5 && (
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#8C8F8E",
-                    textAlign: "center",
-                  }}
-                >
-                  … et {preview.totalRows - 5} ligne
-                  {preview.totalRows - 5 > 1 ? "s" : ""} de plus
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Error display */}
-          {error && (
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {preview.totalRows > 5 && (
             <div
               style={{
-                padding: "12px 16px",
-                backgroundColor: "rgba(193, 51, 63, 0.06)",
-                borderRadius: "10px",
-                border: "1px solid rgba(193, 51, 63, 0.15)",
-                color: "#7F1D1D",
-                fontSize: "13px",
-                fontWeight: 600,
+                fontSize: "12px",
+                color: "#8C8F8E",
+                textAlign: "center",
               }}
-              role="alert"
             >
-              {error}
+              … et {preview.totalRows - 5} ligne
+              {preview.totalRows - 5 > 1 ? "s" : ""} de plus
             </div>
-          )}
-
-          {/* Import result summary */}
-          {result && (
-            <div className={styles.resultSummary}>
-              <div className={styles.resultStats}>
-                <div
-                  className={`${styles.resultStat} ${styles.resultStatInserted}`}
-                >
-                  <span className={styles.resultStatValue}>
-                    {result.inserted}
-                  </span>
-                  <span className={styles.resultStatLabel}>Importés</span>
-                </div>
-                <div
-                  className={`${styles.resultStat} ${styles.resultStatSkipped}`}
-                >
-                  <span className={styles.resultStatValue}>
-                    {result.skipped}
-                  </span>
-                  <span className={styles.resultStatLabel}>Doublons</span>
-                </div>
-                <div
-                  className={`${styles.resultStat} ${styles.resultStatFailed}`}
-                >
-                  <span className={styles.resultStatValue}>
-                    {result.failed}
-                  </span>
-                  <span className={styles.resultStatLabel}>Échoués</span>
-                </div>
-              </div>
-
-              {result.errors.length > 0 && (
-                <div className={styles.errorList}>
-                  {result.errors.map((err: CsvImportRowError, i: number) => (
-                    <div key={i} className={styles.errorItem}>
-                      <span className={styles.errorRow}>Ligne {err.row}</span>
-                      {err.field && <span> ({err.field})</span>}
-                      {" : "}
-                      {err.reason}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Import button */}
-          {!result ? (
-            <button
-              type="button"
-              className={styles.importButton}
-              onClick={handleImport}
-              disabled={!file || importing}
-              aria-label="Importer le fichier CSV"
-            >
-              {importing ? (
-                <>
-                  <span className={styles.spinner} />
-                  Import en cours...
-                </>
-              ) : (
-                "Importer"
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={styles.importButton}
-              onClick={onClose}
-              aria-label="Fermer la modale"
-            >
-              Fermer
-            </button>
           )}
         </div>
-      </div>
-    </Dialog>
+      )}
+
+      {/* Import result summary */}
+      {result && (
+        <div className={styles.resultSummary}>
+          <div className={styles.resultStats}>
+            <div
+              className={`${styles.resultStat} ${styles.resultStatInserted}`}
+            >
+              <span className={styles.resultStatValue}>
+                {result.inserted}
+              </span>
+              <span className={styles.resultStatLabel}>Importés</span>
+            </div>
+            <div
+              className={`${styles.resultStat} ${styles.resultStatSkipped}`}
+            >
+              <span className={styles.resultStatValue}>
+                {result.skipped}
+              </span>
+              <span className={styles.resultStatLabel}>Doublons</span>
+            </div>
+            <div
+              className={`${styles.resultStat} ${styles.resultStatFailed}`}
+            >
+              <span className={styles.resultStatValue}>
+                {result.failed}
+              </span>
+              <span className={styles.resultStatLabel}>Échoués</span>
+            </div>
+          </div>
+
+          {result.errors.length > 0 && (
+            <div className={styles.errorList}>
+              {result.errors.map((err: CsvImportRowError, i: number) => (
+                <div key={i} className={styles.errorItem}>
+                  <span className={styles.errorRow}>Ligne {err.row}</span>
+                  {err.field && <span> ({err.field})</span>}
+                  {" : "}
+                  {err.reason}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }

@@ -1,9 +1,8 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
 import { useEffect, useState } from "react";
-import styles from "./AddUserModal.module.css";
 
 type AddUserModalProps = {
   isOpen: boolean;
@@ -122,96 +121,35 @@ function AddUserModalForm({ isOpen, onClose, onUserAdded }: AddUserModalProps) {
   };
 
   return (
-    <Dialog onDismiss={onClose} busy={pending} aria-label="Ajouter un utilisateur"
-      className={`${styles.overlay} ${
-        isOpen ? styles.overlayOpen : styles.overlayClosing
-      }`}
-      onMouseDown={onClose}
-    >
-      <div
-        className={`${styles.modal} ${
-          isOpen ? styles.modalOpen : styles.modalClosing
-        }`}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={onClose}
-          disabled={pending}
-          aria-label="Fermer"
-        >
-          ×
-        </button>
-
-        <h2>Ajouter un utilisateur</h2>
-
-        <form onSubmit={handleSubmit}>
-          <div className={styles.row}>
-            <div className={styles.field}>
-              <label htmlFor="firstName">Prénom</label>
-
-              <input required disabled={pending}
-                id="firstName"
-                type="text"
-                placeholder="Entrez votre prénom"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="lastName">Nom</label>
-
-              <input required disabled={pending}
-                id="lastName"
-                type="text"
-                placeholder="Entrez le nom"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="email">Adresse e-mail</label>
-
-            <div className={styles.inputWithIcon}>
-              <span>✉</span>
-
-              <input required disabled={pending}
-                id="email"
-                type="email"
-                placeholder="nom@exemple.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="role">Rôle</label>
-            <select id="role" value={role} disabled={pending} required onChange={(e) => { setRole(e.target.value); if (e.target.value === "Admin") setEvent(""); }}>
-              <option value="" disabled>Sélectionnez un rôle</option>
-              {roles.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </div>
-
-          {(role === "Sélecteur RH" || role === "Sélecteur Dev") && <div className={styles.field}>
-            <label htmlFor="event">Événement du sélecteur (optionnel)</label>
-            <select id="event" value={event} disabled={pending || eventsLoading} onChange={(e) => setEvent(e.target.value)}>
-              <option value="">{eventsLoading ? "Chargement…" : "Aucun événement"}</option>
-              {events.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-            </select>
-          </div>}
-          {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
-
-          <button type="submit" disabled={pending} className={styles.submitButton}>
-            {pending ? "Enregistrement…" : "Ajouter l’utilisateur"}
-          </button>
-        </form>
-      </div>
-    </Dialog>
+    <Modal title="Ajouter un utilisateur" onClose={onClose} busy={pending} closeOnBackdrop onSubmit={handleSubmit} error={error}
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={pending}>Annuler</button>
+        <button type="submit" className={modal.primary} disabled={pending}>{pending ? "Enregistrement…" : "Ajouter l’utilisateur"}</button>
+      </>}>
+      <fieldset className={modal.grid} disabled={pending}>
+        <label className={modal.field}>Prénom
+          <input required type="text" placeholder="Entrez votre prénom" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        </label>
+        <label className={modal.field}>Nom
+          <input required type="text" placeholder="Entrez le nom" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        </label>
+        <label className={`${modal.field} ${modal.wide}`}>Adresse e-mail
+          <input required type="email" placeholder="nom@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className={`${modal.field} ${modal.wide}`}>Rôle
+          <select value={role} required onChange={(e) => { setRole(e.target.value); if (e.target.value === "Admin") setEvent(""); }}>
+            <option value="" disabled>Sélectionnez un rôle</option>
+            {roles.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        {(role === "Sélecteur RH" || role === "Sélecteur Dev") && <label className={`${modal.field} ${modal.wide}`}>Événement du sélecteur (optionnel)
+          <select value={event} disabled={eventsLoading} onChange={(e) => setEvent(e.target.value)}>
+            <option value="">{eventsLoading ? "Chargement…" : "Aucun événement"}</option>
+            {events.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+          </select>
+        </label>}
+      </fieldset>
+    </Modal>
   );
 }
 export default function AddUserModal(props: AddUserModalProps) {

@@ -1498,97 +1498,8 @@
    COMMENT MODAL
 ========================================================= */
 
-.commentOverlay {
-  position: fixed;
-  inset: 0;
-
-  z-index: 2000;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  padding: 20px;
-
-  background: rgba(0, 0, 0, 0.35);
-
-  backdrop-filter: blur(3px);
-}
-
-.commentModal {
-  width: min(520px, 100%);
-
-  max-height: 80vh;
-
-  display: flex;
-  flex-direction: column;
-
-  background: #ffffff;
-
-  border-radius: 16px;
-
-  box-shadow:
-    0 25px 60px rgba(0, 0, 0, 0.18);
-
-  overflow: hidden;
-}
-
-.commentHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-
-  padding: 22px 24px 17px;
-
-  border-bottom: 1px solid #eeeeee;
-}
-
-.commentHeader h2 {
-  margin: 0;
-
-  color: #111111;
-
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.commentHeader p {
-  margin: 6px 0 0;
-
-  color: #777777;
-
-  font-size: 12px;
-}
-
-.commentClose {
-  width: 30px;
-  height: 30px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 0;
-  border-radius: 50%;
-
-  background: #eeeeee;
-
-  color: #555555;
-
-  font-size: 18px;
-
-  cursor: pointer;
-}
-
-.commentClose:hover {
-  background: #dddddd;
-}
-
 .commentsList {
   min-height: 120px;
-  max-height: 270px;
-
-  padding: 16px 24px;
 
   overflow-y: auto;
 }
@@ -1655,94 +1566,6 @@
   overflow-wrap: anywhere;
 }
 
-.commentForm {
-  padding: 16px 24px 20px;
-
-  border-top: 1px solid #eeeeee;
-}
-
-.commentForm textarea {
-  width: 100%;
-  min-height: 90px;
-
-  box-sizing: border-box;
-
-  padding: 12px;
-
-  resize: vertical;
-
-  border: 1px solid #dddddd;
-  border-radius: 10px;
-
-  outline: none;
-
-  background: #ffffff;
-
-  color: #222222;
-
-  font-family: var(--font-primary);
-
-  font-size: 12px;
-
-  line-height: 1.5;
-}
-
-.commentForm textarea:focus {
-  border-color: #02a9a2;
-}
-
-.commentForm textarea::placeholder {
-  color: #aaaaaa;
-}
-
-.commentFormFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  margin-top: 10px;
-}
-
-.commentFormFooter > span {
-  color: var(--text-muted);
-
-  font-size: 9px;
-}
-
-.commentSubmit {
-  composes: primary from "../../../components/primaryAction.module.css";
-  height: 36px;
-
-  padding: 0 16px;
-
-  border: 0;
-
-  color: #ffffff;
-
-  font-size: 12px;
-  font-weight: 600;
-
-  cursor: pointer;
-}
-
-.commentSubmit:hover {
-  filter: brightness(0.97);
-}
-
-.commentSubmit:disabled {
-  opacity: 0.45;
-
-  cursor: not-allowed;
-}
-
-.commentError {
-  margin: 8px 0 0;
-
-  color: #d33b3b;
-
-  font-size: 12px;
-}
-
 @media (max-width: 650px) {
   .eventActions {
     gap: 5px;
@@ -1760,15 +1583,7 @@
     display: none;
   }
 
-  .commentModal {
-    max-height: 85vh;
-  }
-
-  .commentHeader,
-  .commentsList,
-  .commentForm {
-    padding-left: 18px;
-    padding-right: 18px;
+  .commentsList {
   }
 }
 .viewAllComments {
@@ -1790,67 +1605,6 @@
 /* =========================
    EVENT DETAILS MODAL
    ========================= */
-
-.detailsOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(20, 20, 25, 0.4);
-  backdrop-filter: blur(3px);
-}
-
-.detailsModal {
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-  width: 520px;
-  max-width: 100%;
-  padding: 28px;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.18);
-}
-
-.detailsHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 24px;
-}
-
-.detailsHeader h2 {
-  margin: 0 0 6px;
-  color: #202025;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.detailsHeader p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.detailsClose {
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #77777f;
-  font-size: 24px;
-  cursor: pointer;
-}
-
-.detailsClose:hover {
-  background: #f3f3f3;
-  color: #222;
-}
 
 .detailsGrid {
   display: grid;
@@ -1917,27 +1671,7 @@
   );
 }
 
-.detailsCommentButton {
-  composes: primary from "../../../components/primaryAction.module.css";
-  width: 100%;
-  height: 42px;
-  margin-top: 20px;
-  border: 0;
-
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.detailsCommentButton:hover {
-  opacity: 0.9;
-}
-
 @media (max-width: 520px) {
-  .detailsModal {
-    padding: 22px 18px;
-  }
 
   .detailsGrid {
     grid-template-columns: 1fr;
@@ -2311,47 +2045,6 @@
      DETAILS MODAL
   ------------------------------------------------------- */
 
-  .detailsOverlay {
-    padding: 12px;
-  }
-
-  .detailsModal {
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 24px);
-
-    padding: 20px 16px;
-
-    border-radius: 15px;
-
-    overflow-y: auto;
-
-    box-sizing: border-box;
-  }
-
-  .detailsHeader {
-    gap: 12px;
-
-    margin-bottom: 16px;
-  }
-
-  .detailsHeader h2 {
-    font-size: 17px;
-
-    overflow-wrap: anywhere;
-  }
-
-  .detailsHeader p {
-    font-size: 12px;
-  }
-
-  .detailsClose {
-    width: 32px;
-    height: 32px;
-
-    font-size: 22px;
-  }
-
   .detailsGrid {
     grid-template-columns: 1fr 1fr;
 
@@ -2388,51 +2081,11 @@
     height: 7px;
   }
 
-  .detailsCommentButton {
-    height: 40px;
-
-    margin-top: 14px;
-
-    font-size: 12px;
-  }
-
   /* -------------------------------------------------------
      COMMENTS MODAL
   ------------------------------------------------------- */
 
-  .commentOverlay {
-    padding: 10px;
-  }
-
-  .commentModal {
-    width: 100%;
-    max-width: 100%;
-
-    max-height: calc(100dvh - 20px);
-
-    border-radius: 14px;
-  }
-
-  .commentHeader {
-    padding: 16px;
-  }
-
-  .commentHeader h2 {
-    font-size: 16px;
-  }
-
-  .commentHeader p {
-    max-width: 240px;
-
-    font-size: 12px;
-
-    overflow-wrap: anywhere;
-  }
-
   .commentsList {
-    max-height: 35vh;
-
-    padding: 12px 16px;
   }
 
   .commentItem {
@@ -2453,28 +2106,6 @@
 
   .commentItemHeader span {
     flex-shrink: 0;
-  }
-
-  .commentForm {
-    padding: 12px 16px 16px;
-  }
-
-  .commentForm textarea {
-    min-height: 80px;
-
-    font-size: 12px;
-  }
-
-  .commentFormFooter {
-    gap: 10px;
-  }
-
-  .commentSubmit {
-    height: 35px;
-
-    padding: 0 13px;
-
-    font-size: 12px;
   }
 }
 
@@ -2549,5 +2180,4 @@
   .detailsItem span { font-size: 10px; line-height: 1.5; }
   .detailsItem strong { font-size: 14px; }
   .dateFilterButton { min-height: 42px; font-size: 12px; }
-  .detailsCommentButton { min-height: 44px; height: auto; padding: 12px; line-height: 1.5; }
 }

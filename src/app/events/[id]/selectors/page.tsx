@@ -4,6 +4,8 @@ import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { AddSelectorModal } from "@/components/AddSelectorModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { modalStyles as modal } from "@/components/Modal";
 import { PlusIcon, ArrowLeftIcon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
 import styles from "@/components/dashboard.module.css";
@@ -52,6 +54,7 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
     null,
   );
   const [omitLoading, setOmitLoading] = useState(false);
+  const [omitError, setOmitError] = useState("");
 
   // Success toast notification state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -69,6 +72,7 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
   const handleConfirmOmit = async () => {
     if (!omittingSelector) return;
     setOmitLoading(true);
+    setOmitError("");
     try {
       const res = await fetch(
         `/api/events/${eventId}/selectors/${omittingSelector.id}`,
@@ -83,10 +87,10 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
         setRefreshKey((k) => k + 1);
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Erreur lors du retrait du sélecteur.");
+        setOmitError(data.error || "Erreur lors du retrait du sélecteur.");
       }
     } catch {
-      alert("Erreur réseau lors de l'omission.");
+      setOmitError("Erreur réseau lors de l'omission.");
     } finally {
       setOmitLoading(false);
     }
@@ -470,61 +474,18 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
 
             {/* In-app Omit Confirmation Modal */}
             {omittingSelector && (
-              <div
-                className={tableStyles.confirmOverlay}
-                onClick={() => !omitLoading && setOmittingSelector(null)}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Confirmer l'omission du sélecteur"
-              >
-                <div
-                  className={tableStyles.confirmModal}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className={tableStyles.confirmHeader}>
-                    <div className={tableStyles.confirmIconWarning}>⚠️</div>
-                    <h2 className={tableStyles.confirmTitle}>
-                      Omettre de l&apos;événement
-                    </h2>
-                  </div>
-
-                  <p className={tableStyles.confirmMessage}>
-                    Êtes-vous sûr de vouloir omettre{" "}
-                    <strong>
-                      {omittingSelector.user.fullName ||
-                        omittingSelector.user.email}
-                    </strong>{" "}
-                    ({omittingSelector.user.email}) de cet événement ?
-                  </p>
-
-                  <div className={tableStyles.confirmWarningBox}>
-                    Ce sélecteur sera retiré immédiatement de cet événement.
-                    Vous pourrez toujours le rajouter plus tard via le bouton «
-                    ADD SELECTOR ».
-                  </div>
-
-                  <div className={tableStyles.confirmActions}>
-                    <button
-                      type="button"
-                      className={tableStyles.cancelBtn}
-                      onClick={() => setOmittingSelector(null)}
-                      disabled={omitLoading}
-                    >
-                      Annuler
-                    </button>
-                    <button
-                      type="button"
-                      className={tableStyles.confirmBtnDanger}
-                      onClick={handleConfirmOmit}
-                      disabled={omitLoading}
-                    >
-                      {omitLoading
-                        ? "Retrait en cours..."
-                        : "Omettre de l'événement"}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ConfirmDialog title="Omettre de l’événement" confirmLabel="Omettre de l’événement" busyLabel="Retrait en cours..."
+                busy={omitLoading} error={omitError} onConfirm={handleConfirmOmit}
+                onClose={() => { setOmittingSelector(null); setOmitError(""); }}>
+                <p className={modal.text}>
+                  Êtes-vous sûr de vouloir omettre{" "}
+                  <strong>{omittingSelector.user.fullName || omittingSelector.user.email}</strong>{" "}
+                  ({omittingSelector.user.email}) de cet événement ?
+                </p>
+                <p className={modal.hint}>
+                  Ce sélecteur sera retiré immédiatement de cet événement. Vous pourrez toujours le rajouter plus tard via le bouton « ADD SELECTOR ».
+                </p>
+              </ConfirmDialog>
             )}
 
             {/* Add Selector Modal */}

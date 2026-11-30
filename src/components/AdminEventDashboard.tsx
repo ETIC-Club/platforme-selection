@@ -57,7 +57,10 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     ["Complètement évaluées", m.fullyEvaluated], ["Acceptées", m.accepted], ["Refusées", m.rejected],
     ["En attente", m.pending], ["Places restantes", Math.max(0, (event.quotaParticipants ?? 0) - m.accepted)],
   ];
-  return <section className={styles.container}>
+  // Popups stay outside the <section>: its `.container button/h2/p/a` rules would
+  // otherwise restyle every popup (e.g. turn the close button into a green button).
+  return <>
+  <section className={styles.container}>
     <header className={styles.header}><div><h1>{event.name}</h1><p>{closed ? "Événement clôturé · Consultation et export" : "Administration de la sélection"}{event.archivedAt ? " · Archivé" : ""}</p></div>
       <div className={styles.actions}>
         <button aria-haspopup="dialog" onClick={() => setConfigurationOpen(true)}>Configuration</button>
@@ -78,8 +81,6 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     <section className={styles.panel}><h2>Progression des évaluations</h2><p>Seules les participations actives comptent dans la progression. Les anciennes évaluations restent dans l’historique.</p>
       {[['RH', m.rhCompleted, m.rhRequired], ['Technique', m.techCompleted, m.techRequired]].map(([label, done, required]) => <label key={label}>{label} : {done} / {required}<progress value={Number(done)} max={Number(required) || 1} /></label>)}
     </section>
-    {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
-      onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); }} />}
     <section className={styles.panel}>
       <div className={styles.header}><h2>Affectations et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Compléter les affectations</button>}{!closed && hasManualCapacity && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", { automaticCapacity: true })}>Mettre toutes les capacités en automatique</button>}</div></div>
       <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `${m.missingRh} affectations RH et ${m.missingTechnique} techniques manquantes. ${ready ? "Mettez les capacités en automatique (champ vide)." : "Ajoutez des sélecteurs ou réduisez le nombre d’évaluations requises."}` : "Tous les postes d’évaluation sont affectés."}</p>
@@ -98,7 +99,10 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
       {item.destination === "sheets" && item.status === "completed" && <a target="_blank" rel="noreferrer" href={`https://docs.google.com/spreadsheets/d/${item.spreadsheetId}/edit#gid=${item.sheetId}`}>Ouvrir l’onglet</a>}
       {item.destination === "sheets" && item.status !== "completed" && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/export`, "POST", { exportId: item.id })}>Réessayer cet export</button>}{item.error && <p className={styles.error}>{item.error}</p>}
     </div>)}</section>}
+  </section>
+    {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
+      onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); }} />}
     {importOpen && <CsvImportModal eventId={eventId} userRole="SUPER_ADMIN" onClose={() => setImportOpen(false)} onImportComplete={refresh} />}
     <CloseEventModal isOpen={closeOpen} eventId={eventId} eventName={event.name} onClose={() => { setCloseOpen(false); refresh(); }} />
-  </section>;
+  </>;
 }

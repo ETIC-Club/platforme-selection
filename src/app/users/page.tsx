@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import AddUserModal from "../admin/users/AddUserModal";
 import EditUserModal from "./EditUserModal";
@@ -93,6 +94,10 @@ export default function UsersPage() {
     }
   };
 
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   const handleEditUser = (user: User) => {
     setSelectedUser(user);
     setOpenMenuId(null);
@@ -105,38 +110,40 @@ export default function UsersPage() {
     setIsDetailsOpen(true);
   };
 
-  const handleDeleteUser = async (user: User) => {
-    const confirmed = window.confirm(
-      `Désactiver le compte de ${user.name} ? Son historique sera conservé.`,
-    );
+  // Opens the confirmation popup; nothing is deleted yet.
+  const handleDeleteUser = (user: User) => {
+    setOpenMenuId(null);
+    setDeleteError("");
+    setUserToDelete(user);
+  };
 
-    if (!confirmed) {
-      return;
-    }
-
+  const confirmDeleteUser = async () => {
+    if (!userToDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
     try {
-      const response = await fetch(`/api/users?id=${user.id}`, {
+      const response = await fetch(`/api/users?id=${userToDelete.id}`, {
         method: "DELETE",
       });
 
       if (!response.ok) {
-        const data = await response.json();
-
-        alert(data.error || "Failed to delete user.");
+        const data = await response.json().catch(() => ({}));
+        setDeleteError(data.error || "Impossible de désactiver le compte.");
         return;
       }
 
-      setOpenMenuId(null);
-
-      if (selectedUser?.id === user.id) {
+      if (selectedUser?.id === userToDelete.id) {
         setSelectedUser(null);
         setIsDetailsOpen(false);
         setIsEditUserOpen(false);
       }
 
+      setUserToDelete(null);
       await refreshUsers();
     } catch {
-      alert("An error occurred while deleting the user.");
+      setDeleteError("Une erreur est survenue lors de la désactivation.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -446,67 +453,16 @@ export default function UsersPage() {
 
             {/* USER DETAILS */}
             {isDetailsOpen && selectedUser && (
-              <Dialog aria-label="Détails de l’utilisateur" onDismiss={() => setIsDetailsOpen(false)}
-                className={styles.detailsOverlay}
-                onMouseDown={() => {
+              <Modal title="User details" size="small" closeOnBackdrop
+                onClose={() => {
                   setIsDetailsOpen(false);
                   setSelectedUser(null);
                 }}
-              >
-                <div
-                  className={styles.detailsModal}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
+                footer={<>
+                  <button type="button" className={modal.secondary} onClick={() => { setIsDetailsOpen(false); setSelectedUser(null); }}>Fermer</button>
                   <button
                     type="button"
-                    className={styles.detailsClose}
-                    onClick={() => {
-                      setIsDetailsOpen(false);
-                      setSelectedUser(null);
-                    }}
-                    aria-label="Fermer"
-                  >
-                    ×
-                  </button>
-
-                  <h2>User details</h2>
-
-                  <div className={styles.detailsAvatar}>
-                    {selectedUser.name.charAt(0).toUpperCase()}
-                  </div>
-
-                  <div className={styles.detailsName}>{selectedUser.name}</div>
-
-                  <div className={styles.detailsRole}>
-                    <span
-                      className={`${styles.role} ${getRoleBadgeClass(selectedUser)}`}
-                    >
-                      {selectedUser.role}
-                    </span>
-                  </div>
-
-                  <div className={styles.detailsGrid}>
-                    <div
-                      className={`${styles.detailsItem} ${styles.detailsItemFull}`}
-                    >
-                      <span>Email</span>
-                      <strong>{selectedUser.email}</strong>
-                    </div>
-
-                    <div className={styles.detailsItem}>
-                      <span>Events selected</span>
-                      <strong>{selectedUser.events}</strong>
-                    </div>
-
-                    <div className={styles.detailsItem}>
-                      <span>Candidates selected</span>
-                      <strong>{selectedUser.candidates}</strong>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={styles.detailsEditButton}
+                    className={modal.primary}
                     onClick={() => {
                       setIsDetailsOpen(false);
                       setIsEditUserOpen(true);
@@ -514,8 +470,49 @@ export default function UsersPage() {
                   >
                     Modifier l’utilisateur
                   </button>
+                </>}>
+              <div className={styles.detailsAvatar}>
+                {selectedUser.name.charAt(0).toUpperCase()}
+              </div>
+
+              <div className={styles.detailsName}>{selectedUser.name}</div>
+
+              <div className={styles.detailsRole}>
+                <span
+                  className={`${styles.role} ${getRoleBadgeClass(selectedUser)}`}
+                >
+                  {selectedUser.role}
+                </span>
+              </div>
+
+              <div className={styles.detailsGrid}>
+                <div
+                  className={`${styles.detailsItem} ${styles.detailsItemFull}`}
+                >
+                  <span>Email</span>
+                  <strong>{selectedUser.email}</strong>
                 </div>
-              </Dialog>
+
+                <div className={styles.detailsItem}>
+                  <span>Events selected</span>
+                  <strong>{selectedUser.events}</strong>
+                </div>
+
+                <div className={styles.detailsItem}>
+                  <span>Candidates selected</span>
+                  <strong>{selectedUser.candidates}</strong>
+                </div>
+              </div>
+              </Modal>
+            )}
+
+            {/* DELETE CONFIRMATION */}
+            {userToDelete && (
+              <ConfirmDialog title="Désactiver le compte" confirmLabel="Désactiver" busyLabel="Désactivation…"
+                busy={deleting} error={deleteError} onClose={() => setUserToDelete(null)} onConfirm={confirmDeleteUser}>
+                <p className={modal.text}>Désactiver le compte de <strong>{userToDelete.name || userToDelete.email}</strong> ?</p>
+                <p className={modal.hint}>Son historique sera conservé.</p>
+              </ConfirmDialog>
             )}
           </div>
         );

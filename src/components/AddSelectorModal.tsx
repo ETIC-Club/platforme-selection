@@ -1,6 +1,6 @@
 "use client";
 
-import { Dialog } from "@/components/Dialog";
+import { Modal, modalStyles as modal } from "@/components/Modal";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import styles from "./AddSelectorModal.module.css";
@@ -59,7 +59,6 @@ export function AddSelectorModal({
   const [loadingEvents, setLoadingEvents] = useState(!fixedEventId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   // ── User search & filter state ──────────────────────────────
   const [allUsers, setAllUsers] = useState<UserOption[]>([]);
@@ -73,15 +72,6 @@ export function AddSelectorModal({
 
   const comboboxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // Close on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [submitting, onClose]);
 
   // Click outside combobox to close dropdown
   useEffect(() => {
@@ -264,10 +254,6 @@ export function AddSelectorModal({
     }
   };
 
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (e.target === overlayRef.current && !submitting) onClose();
-  };
-
   const getInitials = (name: string | null, em: string): string => {
     const src = name || em;
     return src
@@ -368,353 +354,318 @@ export function AddSelectorModal({
   };
 
   return (
-    <Dialog onDismiss={onClose} busy={submitting} aria-label="Ajouter un sélecteur"
-      className={`${styles.overlay} ${styles.overlayOpen}`}
-      ref={overlayRef}
-      onClick={handleOverlayClick}
-    >
-      <div
-        className={`${styles.modal} ${styles.modalOpen}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={onClose}
-          aria-label="Fermer"
-          disabled={submitting}
-        >
-          ✕
+    <Modal title="Ajouter un sélecteur" onClose={onClose} busy={submitting} closeOnBackdrop onSubmit={handleSubmit} error={error}
+      bodyClassName={styles.tallBody}
+      footer={<>
+        <button type="button" className={modal.secondary} onClick={onClose} disabled={submitting}>Annuler</button>
+        <button type="submit" className={modal.primary} disabled={submitting || selectedUsers.length === 0}>
+          {submitting ? (
+            <><span className={modal.spinner} /><span>Ajout en cours...</span></>
+          ) : selectedUsers.length === 1 ? (
+            <span>Ajouter {selectedUsers[0].name || selectedUsers[0].email}</span>
+          ) : selectedUsers.length > 1 ? (
+            <span>Ajouter {selectedUsers.length} sélecteurs</span>
+          ) : (
+            <span>Sélectionnez au moins un utilisateur</span>
+          )}
         </button>
-
-        <h2>Ajouter un sélecteur</h2>
-
-        <form onSubmit={handleSubmit}>
-          {/* Event picker — only shown when no fixed eventId */}
-          {!fixedEventId && (
-            <div className={styles.field}>
-              <label>Événement *</label>
-              {loadingEvents ? (
-                <div
-                  style={{
-                    fontSize: "13px",
-                    color: "#8C8F8E",
-                    padding: "10px 0",
-                  }}
-                >
-                  Chargement des événements...
-                </div>
-              ) : events.length === 0 ? (
-                <div
-                  style={{
-                    fontSize: "13px",
-                    color: "#8C8F8E",
-                    padding: "10px 0",
-                  }}
-                >
-                  Aucun événement trouvé. Créez-en un d&apos;abord.
-                </div>
-              ) : (
-                <select
-                  value={selectedEventId ?? ""}
-                  onChange={(e) => setSelectedEventId(Number(e.target.value))}
-                  required
-                >
-                  {events.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+      </>}>
+      {/* Event picker — only shown when no fixed eventId */}
+      {!fixedEventId && (
+        <div className={modal.field}>
+          <label>Événement *</label>
+          {loadingEvents ? (
+            <div
+              style={{
+                fontSize: "13px",
+                color: "#8C8F8E",
+                padding: "10px 0",
+              }}
+            >
+              Chargement des événements...
             </div>
+          ) : events.length === 0 ? (
+            <div
+              style={{
+                fontSize: "13px",
+                color: "#8C8F8E",
+                padding: "10px 0",
+              }}
+            >
+              Aucun événement trouvé. Créez-en un d&apos;abord.
+            </div>
+          ) : (
+            <select
+              value={selectedEventId ?? ""}
+              onChange={(e) => setSelectedEventId(Number(e.target.value))}
+              required
+            >
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
+      {/* ── Type Filter Pills: All / DEV / RH ──────────────── */}
+      <div className={modal.field}>
+        <label>Filtrer par type</label>
+        <div className={styles.roleFilterRow}>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${
+              roleFilter === "all" ? styles.filterPillActive : ""
+            }`}
+            onClick={() => {
+              setRoleFilter("all");
+              setShowDropdown(true);
+            }}
+          >
+            Tous (DEV & RH)
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${
+              roleFilter === "dev" ? styles.filterPillActive : ""
+            }`}
+            onClick={() => {
+              setRoleFilter("dev");
+              setShowDropdown(true);
+            }}
+          >
+            DEV
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${
+              roleFilter === "rh" ? styles.filterPillActive : ""
+            }`}
+            onClick={() => {
+              setRoleFilter("rh");
+              setShowDropdown(true);
+            }}
+          >
+            RH
+          </button>
+        </div>
+      </div>
+
+      {/* ── Searchable Combobox: By Name or Email ──────────── */}
+      <div className={modal.field}>
+        <label>Rechercher des utilisateurs (par nom ou email) *</label>
+        <div className={styles.comboboxWrapper} ref={comboboxRef}>
+          <div className={styles.comboboxInputRow}>
+            <input
+              ref={inputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              onFocus={() => setShowDropdown(true)}
+              onKeyDown={handleComboKeyDown}
+              placeholder="Tapez un nom ou un email..."
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={showDropdown}
+              aria-controls="selector-user-options"
+              aria-autocomplete="list"
+              disabled={submitting}
+            />
+            {loadingUsers && (
+              <div className={styles.comboboxSpinner}>
+                <span
+                  className={styles.spinner}
+                  style={{ width: 14, height: 14, borderWidth: "2px" }}
+                />
+              </div>
+            )}
+            {searchQuery && (
+              <button
+                type="button"
+                className={styles.comboboxClearBtn}
+                onClick={() => {
+                  setSearchQuery("");
+                  setShowDropdown(false);
+                  inputRef.current?.focus();
+                }}
+                aria-label="Effacer la recherche"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* Suggestions Dropdown */}
+          {showDropdown && filteredUsers.length > 0 && (
+            <ul
+              id="selector-user-options"
+              className={styles.comboboxDropdown}
+              role="listbox"
+            >
+              {filteredUsers.map((user, idx) => {
+                const isRh =
+                  user.roleType === "selector_rh" ||
+                  user.role.toLowerCase().includes("rh");
+                const isAdmin = user.role === "Admin";
+
+                return (
+                  <li
+                    key={user.id}
+                    className={`${styles.comboboxOption} ${
+                      idx === highlightedIndex
+                        ? styles.comboboxOptionHighlighted
+                        : ""
+                    }`}
+                    onClick={() => handleSelectUser(user)}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    role="option"
+                    aria-selected={idx === highlightedIndex}
+                  >
+                    <div className={styles.comboboxOptionAvatar}>
+                      {getInitials(user.name, user.email)}
+                    </div>
+                    <div className={styles.comboboxOptionInfo}>
+                      <span className={styles.comboboxOptionName}>
+                        {highlightMatch(
+                          user.name || user.email,
+                          searchQuery,
+                        )}
+                      </span>
+                      {user.name && (
+                        <span className={styles.comboboxOptionEmail}>
+                          {highlightMatch(user.email, searchQuery)}
+                        </span>
+                      )}
+                    </div>
+
+                    <span
+                      className={`${styles.optionRoleBadge} ${
+                        isAdmin
+                          ? styles.optionRoleAdmin
+                          : isRh
+                            ? styles.optionRoleRh
+                            : styles.optionRoleDev
+                      }`}
+                    >
+                      {isAdmin ? "Admin" : isRh ? "RH" : "DEV"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
 
-          {/* ── Type Filter Pills: All / DEV / RH ──────────────── */}
-          <div className={styles.field}>
-            <label>Filtrer par type</label>
-            <div className={styles.roleFilterRow}>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${
-                  roleFilter === "all" ? styles.filterPillActive : ""
-                }`}
-                onClick={() => {
-                  setRoleFilter("all");
-                  setShowDropdown(true);
+          {showDropdown &&
+            filteredUsers.length === 0 &&
+            !loadingUsers && (
+              <div
+                className={styles.comboboxDropdown}
+                style={{
+                  padding: "14px 16px",
+                  color: "#6b7280",
+                  fontSize: "13px",
                 }}
               >
-                Tous (DEV & RH)
-              </button>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${
-                  roleFilter === "dev" ? styles.filterPillActive : ""
-                }`}
-                onClick={() => {
-                  setRoleFilter("dev");
-                  setShowDropdown(true);
-                }}
-              >
-                DEV
-              </button>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${
-                  roleFilter === "rh" ? styles.filterPillActive : ""
-                }`}
-                onClick={() => {
-                  setRoleFilter("rh");
-                  setShowDropdown(true);
-                }}
-              >
-                RH
-              </button>
-            </div>
-          </div>
-
-          {/* ── Searchable Combobox: By Name or Email ──────────── */}
-          <div className={styles.field}>
-            <label>Rechercher des utilisateurs (par nom ou email) *</label>
-            <div className={styles.comboboxWrapper} ref={comboboxRef}>
-              <div className={styles.comboboxInputRow}>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  onFocus={() => setShowDropdown(true)}
-                  onKeyDown={handleComboKeyDown}
-                  placeholder="Tapez un nom ou un email..."
-                  autoComplete="off"
-                  role="combobox"
-                  aria-expanded={showDropdown}
-                  aria-controls="selector-user-options"
-                  aria-autocomplete="list"
-                  disabled={submitting}
-                />
-                {loadingUsers && (
-                  <div className={styles.comboboxSpinner}>
-                    <span
-                      className={styles.spinner}
-                      style={{ width: 14, height: 14, borderWidth: "2px" }}
-                    />
-                  </div>
-                )}
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className={styles.comboboxClearBtn}
-                    onClick={() => {
-                      setSearchQuery("");
-                      setShowDropdown(false);
-                      inputRef.current?.focus();
-                    }}
-                    aria-label="Effacer la recherche"
-                  >
-                    ✕
-                  </button>
-                )}
+                {searchQuery
+                  ? "Aucun utilisateur disponible trouvé."
+                  : "Tous les utilisateurs de ce type sont déjà ajoutés à cet événement."}
               </div>
+            )}
+        </div>
+      </div>
 
-              {/* Suggestions Dropdown */}
-              {showDropdown && filteredUsers.length > 0 && (
-                <ul
-                  id="selector-user-options"
-                  className={styles.comboboxDropdown}
-                  role="listbox"
-                >
-                  {filteredUsers.map((user, idx) => {
-                    const isRh =
-                      user.roleType === "selector_rh" ||
-                      user.role.toLowerCase().includes("rh");
-                    const isAdmin = user.role === "Admin";
+      {filteredUsers.length > 1 && (
+        <button
+          type="button"
+          className={styles.linkButton}
+          onClick={handleSelectAllResults}
+          disabled={submitting}
+        >
+          Sélectionner tous les résultats ({filteredUsers.length})
+        </button>
+      )}
 
-                    return (
-                      <li
-                        key={user.id}
-                        className={`${styles.comboboxOption} ${
-                          idx === highlightedIndex
-                            ? styles.comboboxOptionHighlighted
-                            : ""
-                        }`}
-                        onClick={() => handleSelectUser(user)}
-                        onMouseEnter={() => setHighlightedIndex(idx)}
-                        role="option"
-                        aria-selected={idx === highlightedIndex}
-                      >
-                        <div className={styles.comboboxOptionAvatar}>
-                          {getInitials(user.name, user.email)}
-                        </div>
-                        <div className={styles.comboboxOptionInfo}>
-                          <span className={styles.comboboxOptionName}>
-                            {highlightMatch(
-                              user.name || user.email,
-                              searchQuery,
-                            )}
-                          </span>
-                          {user.name && (
-                            <span className={styles.comboboxOptionEmail}>
-                              {highlightMatch(user.email, searchQuery)}
-                            </span>
-                          )}
-                        </div>
-
-                        <span
-                          className={`${styles.optionRoleBadge} ${
-                            isAdmin
-                              ? styles.optionRoleAdmin
-                              : isRh
-                                ? styles.optionRoleRh
-                                : styles.optionRoleDev
-                          }`}
-                        >
-                          {isAdmin ? "Admin" : isRh ? "RH" : "DEV"}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {showDropdown &&
-                filteredUsers.length === 0 &&
-                !loadingUsers && (
-                  <div
-                    className={styles.comboboxDropdown}
-                    style={{
-                      padding: "14px 16px",
-                      color: "#6b7280",
-                      fontSize: "13px",
-                    }}
-                  >
-                    {searchQuery
-                      ? "Aucun utilisateur disponible trouvé."
-                      : "Tous les utilisateurs de ce type sont déjà ajoutés à cet événement."}
-                  </div>
-                )}
-            </div>
-          </div>
-
-          {filteredUsers.length > 1 && (
+      {/* Selected users (several can be added at once) */}
+      {selectedUsers.length > 0 && (
+        <div className={modal.field}>
+          <div className={styles.selectedHeader}>
+            <label>
+              {selectedUsers.length} sélecteur
+              {selectedUsers.length > 1 ? "s" : ""} sélectionné
+              {selectedUsers.length > 1 ? "s" : ""}
+            </label>
             <button
               type="button"
               className={styles.linkButton}
-              onClick={handleSelectAllResults}
+              onClick={() => setSelectedUsers([])}
               disabled={submitting}
             >
-              Sélectionner tous les résultats ({filteredUsers.length})
+              Tout retirer
             </button>
-          )}
-
-          {/* Selected users (several can be added at once) */}
-          {selectedUsers.length > 0 && (
-            <div className={styles.field}>
-              <div className={styles.selectedHeader}>
-                <label>
-                  {selectedUsers.length} sélecteur
-                  {selectedUsers.length > 1 ? "s" : ""} sélectionné
-                  {selectedUsers.length > 1 ? "s" : ""}
-                </label>
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={() => setSelectedUsers([])}
-                  disabled={submitting}
-                >
-                  Tout retirer
-                </button>
-              </div>
-              <ul className={styles.selectedList} aria-label="Sélecteurs à ajouter">
-                {selectedUsers.map((user) => {
-                  const isRh = isRhUser(user);
-                  return (
-                    <li key={user.id} className={styles.selectedUserCard}>
-                      <div className={styles.comboboxOptionAvatar}>
-                        {getInitials(user.name, user.email)}
-                      </div>
-                      <div className={styles.selectedUserInfo}>
-                        <span className={styles.selectedUserName}>
-                          {user.name || user.email}
-                        </span>
-                        <span className={styles.selectedUserEmail}>
-                          {user.email}
-                        </span>
-                      </div>
-                      <span
-                        className={`${styles.optionRoleBadge} ${
-                          isRh ? styles.optionRoleRh : styles.optionRoleDev
-                        }`}
-                      >
-                        {isRh ? "RH" : "DEV"}
-                      </span>
-                      <button
-                        type="button"
-                        className={styles.unselectBtn}
-                        onClick={() => handleRemoveSelected(user.id)}
-                        disabled={submitting}
-                        title="Retirer de la sélection"
-                        aria-label={`Retirer ${user.name || user.email}`}
-                      >
-                        ✕
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-
-          {/* ── Nombre de candidats à évaluer (Quota) ──────────── */}
-          <div className={styles.field}>
-            <label htmlFor="targetCandidatesInput">
-              Capacité maximale par sélecteur (optionnel)
-            </label>
-            <input
-              id="targetCandidatesInput"
-              type="number"
-              min={1}
-              max={9999}
-              value={targetCandidates}
-              onChange={(e) => setTargetCandidates(e.target.value)}
-              placeholder="Automatique"
-              disabled={submitting}
-            />
-            <span className={styles.fieldHelper}>
-              Laissez vide (recommandé) pour répartir automatiquement toutes les
-              candidatures entre les sélecteurs.
-            </span>
           </div>
+          <ul className={styles.selectedList} aria-label="Sélecteurs à ajouter">
+            {selectedUsers.map((user) => {
+              const isRh = isRhUser(user);
+              return (
+                <li key={user.id} className={styles.selectedUserCard}>
+                  <div className={styles.comboboxOptionAvatar}>
+                    {getInitials(user.name, user.email)}
+                  </div>
+                  <div className={styles.selectedUserInfo}>
+                    <span className={styles.selectedUserName}>
+                      {user.name || user.email}
+                    </span>
+                    <span className={styles.selectedUserEmail}>
+                      {user.email}
+                    </span>
+                  </div>
+                  <span
+                    className={`${styles.optionRoleBadge} ${
+                      isRh ? styles.optionRoleRh : styles.optionRoleDev
+                    }`}
+                  >
+                    {isRh ? "RH" : "DEV"}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.unselectBtn}
+                    onClick={() => handleRemoveSelected(user.id)}
+                    disabled={submitting}
+                    title="Retirer de la sélection"
+                    aria-label={`Retirer ${user.name || user.email}`}
+                  >
+                    ✕
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
-          {error && (
-            <div className={styles.errorBanner} role="alert" style={{ whiteSpace: "pre-line" }}>
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className={styles.submitButton}
-            disabled={submitting || selectedUsers.length === 0}
-          >
-            {submitting ? (
-              <>
-                <span className={styles.spinner} />
-                <span>Ajout en cours...</span>
-              </>
-            ) : selectedUsers.length === 1 ? (
-              <span>
-                Ajouter {selectedUsers[0].name || selectedUsers[0].email}
-              </span>
-            ) : selectedUsers.length > 1 ? (
-              <span>Ajouter {selectedUsers.length} sélecteurs</span>
-            ) : (
-              <span>Sélectionnez au moins un utilisateur</span>
-            )}
-          </button>
-        </form>
+      {/* ── Nombre de candidats à évaluer (Quota) ──────────── */}
+      <div className={modal.field}>
+        <label htmlFor="targetCandidatesInput">
+          Capacité maximale par sélecteur (optionnel)
+        </label>
+        <input
+          id="targetCandidatesInput"
+          type="number"
+          min={1}
+          max={9999}
+          value={targetCandidates}
+          onChange={(e) => setTargetCandidates(e.target.value)}
+          placeholder="Automatique"
+          disabled={submitting}
+        />
+        <span className={modal.hint}>
+          Laissez vide (recommandé) pour répartir automatiquement toutes les
+          candidatures entre les sélecteurs.
+        </span>
       </div>
-    </Dialog>
+    </Modal>
   );
 }
 
