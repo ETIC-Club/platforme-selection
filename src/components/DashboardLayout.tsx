@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Sidebar, EventContext } from "./Sidebar";
 import { TopBar, RolePreview } from "./TopBar";
 import { BottomNav } from "./BottomNav";
+import { AppShellSkeleton } from "./Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import styles from "./dashboard.module.css";
 
@@ -27,34 +28,7 @@ export function DashboardLayout({ eventContext, children, selectionMode = false,
   }, [isLoading, user, router]);
 
   if (isLoading || !user) {
-    return (
-      <div
-        className={styles.dashboardWrapper}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100vh",
-        }}
-      >
-        <div style={{ textAlign: "center", fontFamily: "var(--font-primary)" }}>
-          <div
-            style={{
-              width: "44px",
-              height: "44px",
-              border: "3px solid #E5E7EB",
-              borderTopColor: "var(--color-primary-teal)",
-              borderRadius: "50%",
-              animation: "spin 1s linear infinite",
-              margin: "0 auto 16px auto",
-            }}
-          />
-          <p style={{ color: "#6B7280", fontSize: "14px", fontWeight: 500 }}>
-            Chargement de la session...
-          </p>
-        </div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   const activeRole: RolePreview = user.role;

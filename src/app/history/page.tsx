@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Modal, modalStyles as modal } from "@/components/Modal";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { useAuth } from "@/context/AuthContext";
+import { CardsSkeleton, ListSkeleton } from "@/components/Skeleton";
 import styles from "../admin/history/history.module.css";
 
 type HistoryEvent = {
@@ -81,6 +82,7 @@ function formatEventDate(dateStr?: string) {
 function HistoryContent({ searchQuery }: { searchQuery: string }) {
   const { user } = useAuth();
   const [events, setEvents] = useState<HistoryEvent[]>([]);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true);
   const [activeCategory, setActiveCategory] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -204,6 +206,8 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
         console.error("Failed to load history:", error);
 
         setEvents([]);
+      } finally {
+        setIsLoadingEvents(false);
       }
     }
 
@@ -784,7 +788,9 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
       ========================= */}
 
       <div className={styles.eventsList}>
-        {paginatedEvents.length === 0 ? (
+        {isLoadingEvents ? (
+          <CardsSkeleton count={4} label="Loading history…" />
+        ) : paginatedEvents.length === 0 ? (
           <div>No history events found.</div>
         ) : (
           paginatedEvents.map((event) => (
@@ -1038,7 +1044,7 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
           </>}>
         <div className={styles.commentsList}>
           {isLoadingComments ? (
-            <div className={styles.commentsEmpty}>Loading comments...</div>
+            <ListSkeleton rows={2} label="Loading comments..." />
           ) : comments.length === 0 ? (
             <div className={styles.commentsEmpty}>No comments yet.</div>
           ) : (

@@ -8,6 +8,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import AddUserModal from "../admin/users/AddUserModal";
 import EditUserModal from "./EditUserModal";
 import styles from "../admin/users/users.module.css";
+import { ListSkeleton, TableRowsSkeleton } from "@/components/Skeleton";
 
 type User = {
   id: number;
@@ -290,7 +291,9 @@ export default function UsersPage() {
                 </thead>
 
                 <tbody>
-                  {paginatedUsers.length > 0 ? (
+                  {loading ? (
+                    <TableRowsSkeleton columns={6} rows={8} label="Chargement des utilisateurs…" />
+                  ) : paginatedUsers.length > 0 ? (
                     paginatedUsers.map((user) => (
                       <tr key={user.id} className={styles.userRow}>
                         <td>{user.name}</td>
@@ -332,7 +335,7 @@ export default function UsersPage() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={6}>{loading ? "Chargement des utilisateurs…" : "Aucun utilisateur trouvé."}</td>
+                      <td colSpan={6}>Aucun utilisateur trouvé.</td>
                     </tr>
                   )}
                 </tbody>
@@ -341,7 +344,9 @@ export default function UsersPage() {
 
             {/* MOBILE CARDS VIEW */}
             <div className={styles.mobileUsersList}>
-              {paginatedUsers.length > 0 ? (
+              {loading ? (
+                <ListSkeleton rows={5} label="Chargement des utilisateurs…" />
+              ) : paginatedUsers.length > 0 ? (
                 paginatedUsers.map((user) => (
                   <div key={user.id} className={styles.mobileUserCard}>
                     <div className={styles.mobileUserCardHeader}>
@@ -389,7 +394,7 @@ export default function UsersPage() {
                   </div>
                 ))
               ) : (
-                <div className={styles.mobileNoUsers}>{loading ? "Chargement des utilisateurs…" : "Aucun utilisateur trouvé."}</div>
+                <div className={styles.mobileNoUsers}>Aucun utilisateur trouvé.</div>
               )}
             </div>
 

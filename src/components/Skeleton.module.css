@@ -1,0 +1,23 @@
+.block { display: block; max-width: 100%; background: linear-gradient(90deg, #e9eeee 25%, #f6f9f9 40%, #e9eeee 60%); background-size: 300% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .block { animation: none; } }
+
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.stack { display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: #fff; border: 1px solid #e3ebeb; border-radius: 14px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #fff; border: 1px solid #e3ebeb; border-radius: 12px; }
+.eventCard { display: flex; align-items: center; gap: 20px; padding: 20px; background: #fff; border: 1px solid #e3ebeb; border-radius: 16px; }
+.lines { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }
+.table { background: #fff; border: 1px solid #e3ebeb; border-radius: 12px; overflow: hidden; }
+.tableRow { display: grid; gap: 16px; padding: 16px; border-top: 1px solid #edf2f2; }
+.tableRow:first-child { border-top: 0; }
+.tableHead { background: #f5f8f8; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.topbar { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; }
+
+@media (max-width: 767px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .tableRow { gap: 10px; padding: 14px 10px; }
+}

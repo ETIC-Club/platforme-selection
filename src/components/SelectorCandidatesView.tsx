@@ -7,6 +7,7 @@ import type { CandidateDetail } from "@/services/candidateService";
 import styles from "./selectorCandidates.module.css";
 import { safeWebUrl } from "@/lib/candidate-content";
 import { CANDIDATE_FIELDS } from "@/lib/field-policy";
+import { TableSkeleton } from "@/components/Skeleton";
 
 type Decision = "accepter" | "rejeter" | "en_attente";
 const decisionLabels = { accepter: "Acceptée", rejeter: "Refusée", en_attente: "En attente" };
@@ -159,7 +160,7 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     }
   };
 
-  if (loading) return <p className={styles.loading} role="status">Chargement des candidatures…</p>;
+  if (loading) return <TableSkeleton rows={7} columns={4} label="Chargement des candidatures…" />;
 
   const availableColumns = columns.filter((column) => candidates.some((candidate) => hasContent(candidate, column.key)));
   const shownColumns = availableColumns.filter((column) => visibleColumns.includes(column.key));

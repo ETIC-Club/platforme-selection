@@ -9,6 +9,7 @@ import dashboardStyles from "@/components/dashboard.module.css";
 import Link from "next/link";
 import { MapPin, Mail, Phone, FileText } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useEventName } from "@/components/EventNameProvider";
 import { SelectorCandidatesView } from "@/components/SelectorCandidatesView";
 import CustomDropdown from "@/components/CustomDropdown";
 
@@ -75,6 +76,7 @@ export function CandidateProfile({ candidate, eventId }: Props) {
   const [decisionError, setDecisionError] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const { user } = useAuth();
+  const eventName = useEventName();
 
   // The admin can revise the final decision at any time while the event is open
   // (the API refuses it once closed or when the participant quota is reached).
@@ -99,8 +101,8 @@ export function CandidateProfile({ candidate, eventId }: Props) {
   };
 
   if (user && user.role !== "SUPER_ADMIN") return (
-    <DashboardLayout hideSearch selectionMode eventContext={{ id: eventId, name: `Event #${eventId}` }}>
-      {() => <SelectorCandidatesView eventId={eventId} eventName={`Event #${eventId}`} initialCandidateId={candidate.id} />}
+    <DashboardLayout hideSearch selectionMode eventContext={{ id: eventId, name: eventName }}>
+      {() => <SelectorCandidatesView eventId={eventId} eventName={eventName} initialCandidateId={candidate.id} />}
     </DashboardLayout>
   );
 
@@ -176,7 +178,7 @@ export function CandidateProfile({ candidate, eventId }: Props) {
   };
 
   return (
-    <DashboardLayout hideSearch eventContext={{ id: eventId, name: `Event #${eventId}` }}>
+    <DashboardLayout hideSearch eventContext={{ id: eventId, name: eventName }}>
       {() => (
         <div
           className={dashboardStyles.mainCard}

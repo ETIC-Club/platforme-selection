@@ -8,6 +8,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { modalStyles as modal } from "@/components/Modal";
 import { PlusIcon, ArrowLeftIcon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
+import { useEventName } from "@/components/EventNameProvider";
+import { TableSkeleton } from "@/components/Skeleton";
 import styles from "@/components/dashboard.module.css";
 import selStyles from "@/app/selectors/selectors.module.css";
 import tableStyles from "./selectors.module.css";
@@ -46,7 +48,7 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [eventName, setEventName] = useState(`Event #${eventId}`);
+  const eventName = useEventName();
   const [refreshKey, setRefreshKey] = useState(0);
 
   // In-app confirmation dialog state
@@ -111,15 +113,6 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
         } else {
           const errData = await selRes.json().catch(() => ({}));
           if (isMounted) setError(errData.error || `Erreur ${selRes.status}`);
-        }
-
-        // Fetch event name
-        const evRes = await fetch(`/api/events/${eventId}`);
-        if (evRes.ok) {
-          const evData = await evRes.json();
-          if (isMounted && evData.event?.name) {
-            setEventName(evData.event.name);
-          }
         }
       } catch (err) {
         if (isMounted) {
@@ -232,28 +225,7 @@ export default function SelectorsPage({ params }: SelectorsPageProps) {
 
             {/* Content Table / States */}
             {loading ? (
-              <div style={{ textAlign: "center", padding: "60px 20px" }}>
-                <div
-                  style={{
-                    width: "36px",
-                    height: "36px",
-                    border: "3px solid #E5E7EB",
-                    borderTopColor: "var(--color-primary-teal)",
-                    borderRadius: "50%",
-                    animation: "spin 1s linear infinite",
-                    margin: "0 auto 12px auto",
-                  }}
-                />
-                <p
-                  style={{
-                    color: "#6B7280",
-                    fontSize: "14px",
-                    fontWeight: 500,
-                  }}
-                >
-                  Chargement des sélecteurs de l&apos;événement...
-                </p>
-              </div>
+              <TableSkeleton rows={6} columns={5} label="Chargement des sélecteurs de l’événement…" />
             ) : error ? (
               <div className={tableStyles.emptyCard}>
                 <div className={tableStyles.emptyTitle}>

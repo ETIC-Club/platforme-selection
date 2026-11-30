@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { use } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ArrowLeftIcon } from "@/components/Icons";
-import { CandidateDetail } from "@/services/candidateService";
+import { useEventName } from "@/components/EventNameProvider";
 import { useAuth } from "@/context/AuthContext";
 import styles from "@/components/dashboard.module.css";
 import { CandidateList } from "@/components/candidates/CandidateList";
@@ -20,31 +20,7 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 
-  const [candidates, setCandidates] = useState<CandidateDetail[]>([]);
-  const [eventName, setEventName] = useState<string>(`Événement #${eventId}`);
-
-  useEffect(() => {
-    let isMounted = true;
-    async function loadCandidates() {
-      try {
-        const res = await fetch(`/api/events/${eventId}/candidates`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted) {
-            if (data.candidates) setCandidates(data.candidates);
-            if (data.eventName) setEventName(data.eventName);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load candidates:", err);
-      }
-    }
-
-    loadCandidates();
-    return () => {
-      isMounted = false;
-    };
-  }, [eventId]);
+  const eventName = useEventName();
 
   return (
     <DashboardLayout hideSearch={!isAdmin} selectionMode={!isAdmin} eventContext={{ id: eventId, name: eventName }}>
@@ -72,7 +48,7 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
                     </Link>
                   </div>
                   <h1 className={styles.pageTitle} style={{ marginTop: "6px" }}>
-                    Candidatures (Événement #{eventId})
+                    Candidatures ({eventName})
                   </h1>
                   <p
                     style={{
@@ -108,7 +84,6 @@ export default function CandidaturesPage({ params }: CandidaturesPageProps) {
           <SelectorCandidatesView
             eventId={eventId}
             eventName={eventName}
-            initialCandidates={candidates}
           />
         );
       }}

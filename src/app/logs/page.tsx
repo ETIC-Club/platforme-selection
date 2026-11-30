@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import type { LogItem } from "@/services/dataService";
 import styles from "@/components/eventManagement.module.css";
 import ui from "./logs.module.css";
+import { TableRowsSkeleton } from "@/components/Skeleton";
 
 const actionNames: Record<string, string> = {
   LOGIN: "Connexion", LOGOUT: "Déconnexion", CREATE_EVENT: "Événement créé", UPDATE_EVENT: "Événement modifié",
@@ -69,6 +70,7 @@ export default function LogsPage() {
     <section className={styles.panel} aria-busy={loading}>
       <div className={ui.tableHeading}><h2>Journal d’activité</h2><span role="status">{loading ? "Chargement des actions…" : `${logs.length} action${logs.length > 1 ? "s" : ""} affichée${logs.length > 1 ? "s" : ""}`}</span></div>
       <div className={`${styles.scroll} ${ui.tableScroll}`}><table aria-label="Journal d’activité"><thead><tr><th>Date et heure</th><th>Utilisateur</th><th>Action</th><th>Élément</th><th>Détails</th></tr></thead><tbody>
+        {loading && !logs.length && <TableRowsSkeleton columns={5} rows={8} label="Chargement du journal…" />}
         {logs.map((log) => <tr key={log.id}><td>{new Date(log.timestamp).toLocaleString("fr-FR")}</td><td><strong>{log.actorName}</strong><span className={ui.actorRole}>{log.actorRole}</span></td><td><span className={ui.actionBadge} title={log.action}>{actionNames[log.action] ?? log.action.replaceAll("_", " ").toLowerCase()}</span></td><td>{log.entityName.replace(/^Event /, "Événement ").replace(/^Evaluation /, "Évaluation ").replace(/^Candidate /, "Candidature ")}</td><td>{readableDetails(log.details)}</td></tr>)}
         {!loading && !error && !logs.length && <tr><td colSpan={5} className={ui.empty}>Aucune action pour cette recherche.</td></tr>}
       </tbody></table></div>

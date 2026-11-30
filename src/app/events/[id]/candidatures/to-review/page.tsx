@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, use } from "react";
+import React, { use } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { useEventName } from "@/components/EventNameProvider";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
 import styles from "@/components/dashboard.module.css";
@@ -18,7 +19,7 @@ export default function ToReviewPage({ params }: PageProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 
-  const [eventName] = useState<string>(`Événement #${eventId}`);
+  const eventName = useEventName();
 
   return (
     <DashboardLayout eventContext={{ id: eventId, name: eventName }}>
@@ -44,7 +45,7 @@ export default function ToReviewPage({ params }: PageProps) {
                   </Link>
                 </div>
                 <h1 className={styles.pageTitle} style={{ marginTop: "6px" }}>
-                  À traiter (Événement #{eventId})
+                  À traiter ({eventName})
                 </h1>
                 <p
                   style={{

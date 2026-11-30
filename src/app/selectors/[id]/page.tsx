@@ -6,6 +6,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { ArrowLeftIcon } from "@/components/Icons";
 import dashStyles from "@/components/dashboard.module.css";
 import styles from "../selectors.module.css";
+import { ListSkeleton } from "@/components/Skeleton";
 
 // ────────────────────────────────────────────────────────────────
 // /selectors/[id] — Selector detail page
@@ -119,9 +120,7 @@ export default function SelectorDetailPage({ params }: SelectorDetailPageProps) 
       {() => (
         <div className={dashStyles.mainCard}>
           {loading ? (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyTitle}>Chargement...</div>
-            </div>
+            <ListSkeleton rows={6} label="Chargement du sélecteur…" />
           ) : error ? (
             <div className={styles.errorState}>
               <div className={styles.errorTitle}>{error}</div>

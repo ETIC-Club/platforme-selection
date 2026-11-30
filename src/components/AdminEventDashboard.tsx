@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DashboardSkeleton } from "./Skeleton";
 import type { eventManagement } from "@/lib/event-management";
 import { CsvImportModal } from "./CsvImportModal";
 import { CloseEventModal } from "./CloseEventModal";
@@ -10,6 +12,7 @@ import styles from "./eventManagement.module.css";
 type Management = Awaited<ReturnType<typeof eventManagement>>;
 
 export function AdminEventDashboard({ eventId }: { eventId: number }) {
+  const router = useRouter();
   const [data, setData] = useState<Management | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
@@ -40,7 +43,7 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     } catch (err) { setError(err instanceof Error ? err.message : "Erreur réseau."); refresh(); }
     finally { setBusy(false); }
   };
-  if (!data) return <p role={error ? "alert" : "status"}>{error || "Chargement du tableau de bord…"}</p>;
+  if (!data) return error ? <p role="alert">{error}</p> : <DashboardSkeleton />;
   const { event, metrics: m } = data;
   const closed = event.status === "termine";
   // Evaluator readiness per track: the CSV can only be imported once both are satisfied.
@@ -101,7 +104,7 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
     </div>)}</section>}
   </section>
     {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
-      onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); }} />}
+      onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); router.refresh(); }} />}
     {importOpen && <CsvImportModal eventId={eventId} userRole="SUPER_ADMIN" onClose={() => setImportOpen(false)} onImportComplete={refresh} />}
     <CloseEventModal isOpen={closeOpen} eventId={eventId} eventName={event.name} onClose={() => { setCloseOpen(false); refresh(); }} />
   </>;

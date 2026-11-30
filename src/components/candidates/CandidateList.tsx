@@ -9,6 +9,7 @@ import type {
 import Link from "next/link";
 import CustomDropdown from "@/components/CustomDropdown";
 import styles from "./CandidateList.module.css";
+import { ListSkeleton } from "@/components/Skeleton";
 
 /**
  * `import styles from './CandidateList.module.css'` gives you an object
@@ -160,6 +161,7 @@ function CandidateListContent({
   }
 
   function handleStatusSwitch(value: CandidateStatusFilter) {
+    if (autoFetch && value !== status) setLoaded(false);
     setStatus(value);
     const newParams = new URLSearchParams(searchParams.toString());
     newParams.set("status", value);
@@ -240,14 +242,14 @@ function CandidateListContent({
         )}
       </div>
 
-      {!loaded && <p role="status">Chargement des candidatures…</p>}
+      {!loaded && <ListSkeleton rows={6} label="Chargement des candidatures…" />}
       {loaded && !error && items.length === 0 && !isPending && (
         <div className={styles.emptyState}>
           No candidates match your search.
         </div>
       )}
 
-      {items.map((c) => {
+      {loaded && items.map((c) => {
         const progressPct =
           c.evaluationsRequired > 0
             ? Math.min(
@@ -431,7 +433,7 @@ function CandidateListContent({
         );
       })}
 
-      {nextCursor && (
+      {loaded && nextCursor && (
         <button
           className={styles.showMoreButton}
           disabled={isPending}

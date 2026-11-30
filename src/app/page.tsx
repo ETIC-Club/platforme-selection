@@ -6,6 +6,7 @@ import { EventCard, EventItem } from "@/components/EventCard";
 import { AddEventModal } from "@/components/AddEventModal";
 import { PlusIcon } from "@/components/Icons";
 import styles from "@/components/dashboard.module.css";
+import { CardsSkeleton } from "@/components/Skeleton";
 
 export default function OutsideAnEventPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -71,22 +72,7 @@ export default function OutsideAnEventPage() {
             </div>
 
             {loading ? (
-              <div style={{ textAlign: "center", padding: "60px 20px" }}>
-                <div
-                  style={{
-                    width: "36px",
-                    height: "36px",
-                    border: "3px solid #E5E7EB",
-                    borderTopColor: "var(--color-primary-teal)",
-                    borderRadius: "50%",
-                    animation: "spin 1s linear infinite",
-                    margin: "0 auto 12px auto",
-                  }}
-                />
-                <p style={{ color: "#6B7280", fontSize: "14px", fontWeight: 500 }}>
-                  Chargement des événements depuis la base de données...
-                </p>
-              </div>
+              <CardsSkeleton count={4} label="Chargement des événements…" />
             ) : filteredEvents.length === 0 ? (
               <div
                 style={{
