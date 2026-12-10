@@ -1,3 +1,4 @@
+import { testId } from "./fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -10,7 +11,7 @@ vi.mock("@/components/DashboardLayout", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => "/events/1/candidatures",
+  usePathname: () => "/events/00000000-0000-4000-8000-000000000001/candidatures",
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -27,11 +28,11 @@ describe("loading states", () => {
 
   it("hides the previous filter's candidates while the new ones load", () => {
     vi.stubGlobal("fetch", never());
-    render(<CandidateList eventId={1} status="all" showStatusSwitch initialNextCursor={null} initialTotal={1} autoFetch={false}
-      initialItems={[{ id: 1, fullName: "Ancien Résultat", email: null, extraLine: null, finalStatus: null, evaluationsCompleted: 0, evaluationsRequired: 1, commentCount: 0 }]} />);
+    render(<CandidateList eventId={testId(1)} status="all" showStatusSwitch initialNextCursor={null} initialTotal={1} autoFetch={false}
+      initialItems={[{ id: testId(1), fullName: "Ancien Résultat", email: null, extraLine: null, finalStatus: null, evaluationsCompleted: 0, evaluationsRequired: 1, commentCount: 0 }]} />);
     expect(screen.getByText("Ancien Résultat")).toBeTruthy();
     cleanup();
-    render(<CandidateList eventId={1} status="all" showStatusSwitch initialNextCursor={null} initialTotal={0} autoFetch initialItems={[]} />);
+    render(<CandidateList eventId={testId(1)} status="all" showStatusSwitch initialNextCursor={null} initialTotal={0} autoFetch initialItems={[]} />);
     expect(screen.getByText("Chargement des candidatures…")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "accepted" } });
     expect(screen.getByRole("status").textContent).toContain("Chargement des candidatures…");

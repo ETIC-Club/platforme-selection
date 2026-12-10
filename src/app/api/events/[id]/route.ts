@@ -9,7 +9,7 @@ import { normalizeSheetUrl } from "@/lib/google-sheets";
 
 export const GET = withApiAuth(
   async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
-    const id = Number((await context.params).id);
+    const id = (await context.params).id;
     const actor = await getActor();
     const event = await prisma.event.findUnique({
       where: { id },
@@ -28,7 +28,7 @@ export const GET = withApiAuth(
 );
 export const PATCH = withApiAuth(
   async (request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
-    const id = Number((await context.params).id);
+    const id = (await context.params).id;
     const actor = await getActor();
     const body = await request.json();
     const data: Prisma.EventUpdateInput = {};
@@ -110,7 +110,7 @@ export const PATCH = withApiAuth(
 );
 export const DELETE = withApiAuth(
   async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
-    const id = Number((await context.params).id);
+    const id = (await context.params).id;
     const actor = await getActor();
     await prisma.$transaction(async (tx) => {
       await lockEvent(tx, id, false);

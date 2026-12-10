@@ -8,7 +8,7 @@ export const GET = withApiAuth(
     _request: NextRequest,
     context: RouteContext<"/api/events/[id]/selectors">,
   ) => {
-    const eventId = Number((await context.params).id);
+    const eventId = (await context.params).id;
     const event = await prisma.event.findUnique({ where: { id: eventId } });
     if (!event) throw new HttpError(404, "Événement introuvable.");
     const rows = await prisma.eventSelector.findMany({
@@ -35,7 +35,7 @@ export const POST = withApiAuth(
     request: NextRequest,
     context: RouteContext<"/api/events/[id]/selectors">,
   ) => {
-    const eventId = Number((await context.params).id);
+    const eventId = (await context.params).id;
     const actor = await getActor();
     const body = await request.json();
     if (

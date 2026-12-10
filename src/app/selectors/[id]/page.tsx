@@ -1,4 +1,5 @@
 "use client";
+import { isUuid } from "@/lib/uuid";
 
 import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
@@ -21,7 +22,7 @@ interface SelectorDetailPageProps {
 }
 
 interface AssignmentItem {
-  id: number;
+  id: string;
   candidateName: string;
   candidateEmail: string;
   decision: string | null;
@@ -29,7 +30,7 @@ interface AssignmentItem {
 }
 
 interface SelectorDetail {
-  id: number;
+  id: string;
   name: string;
   email: string;
   roleType: string;
@@ -42,8 +43,8 @@ interface SelectorDetail {
 
 export default function SelectorDetailPage({ params }: SelectorDetailPageProps) {
   const resolvedParams = use(params);
-  const selectorId = parseInt(resolvedParams.id, 10);
-  const isValidId = !isNaN(selectorId) && selectorId > 0;
+  const selectorId = resolvedParams.id;
+  const isValidId = isUuid(selectorId);
 
   const [selector, setSelector] = useState<SelectorDetail | null>(null);
   const [loading, setLoading] = useState(isValidId);

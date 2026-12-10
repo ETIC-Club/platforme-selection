@@ -16,7 +16,7 @@ interface PageProps {
 
 export default function DecisionStatusPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const eventId = Number(resolvedParams.id);
+  const eventId = resolvedParams.id;
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
   const searchParamsObj = useSearchParams();

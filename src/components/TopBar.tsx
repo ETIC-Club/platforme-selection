@@ -23,7 +23,7 @@ interface TopBarProps {
   onSearchChange: (query: string) => void;
   userName?: string;
   userEmail?: string;
-  eventContext?: { id: number; name: string } | null;
+  eventContext?: { id: string; name: string } | null;
 }
 
 export function TopBar({

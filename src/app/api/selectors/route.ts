@@ -1,4 +1,5 @@
-import { withApiAuth, apiError } from "@/lib/auth";
+import { isUuid } from "@/lib/uuid";
+import { withApiAuth, apiError, HttpError } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { SelectorViewModel, SelectorsApiResponse } from "@/lib/types";
@@ -10,12 +11,8 @@ import type { SelectorViewModel, SelectorsApiResponse } from "@/lib/types";
 // Returns all active EventSelectors across all events (or filtered
 // by eventId) with their progress metrics.
 //
-// "Status" is computed server-side:
-//   - "termine": the selector has evaluated ALL assigned candidates
-//   - "en_cours": the selector has at least one un-evaluated assignment
-//
-// The progress is: (evaluated assignments) / (total assignments).
-// ────────────────────────────────────────────────────────────────
+// Completion is based on event closure or the selector’s workload cap,
+// rather than on finishing the single currently reserved candidature.
 
 async function GETHandler(request: NextRequest) {
   if (!prisma) {
@@ -39,8 +36,9 @@ async function GETHandler(request: NextRequest) {
     // Build the where clause for EventSelector
     const whereClause: Record<string, unknown> = { isActive: true };
     if (eventIdParam) {
-      const eid = Number(eventIdParam);
-      if (Number.isInteger(eid) && eid > 0) {
+      const eid = eventIdParam;
+      if (!isUuid(eid)) throw new HttpError(400, "Identifiant d’événement invalide.");
+      if (isUuid(eid)) {
         whereClause.eventId = eid;
       }
     }
@@ -50,6 +48,7 @@ async function GETHandler(request: NextRequest) {
       where: whereClause,
       include: {
         user: { select: { fullName: true, email: true } },
+        event: { select: { status: true } },
         _count: { select: { assignments: true } },
       },
       orderBy: { addedAt: "desc" },
@@ -76,10 +75,8 @@ async function GETHandler(request: NextRequest) {
           ? Math.round((evaluatedCount / totalAssignments) * 100)
           : 0;
 
-      // A selector is "terminé" only if they have assignments AND
-      // all of them are evaluated
       const status: "termine" | "en_cours" =
-        totalAssignments > 0 && evaluatedCount === totalAssignments
+        (es.event.status === "termine" || es.targetCandidates !== null && evaluatedCount >= es.targetCandidates)
           ? "termine"
           : "en_cours";
 

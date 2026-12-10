@@ -17,7 +17,7 @@
     "db:seed": "prisma generate && npx -y tsx prisma/seed.ts",
     "db:seed:v2": "prisma generate && npx -y tsx prisma/seed_v2.ts",
     "db:seed:demo": "tsx prisma/seed_demo.ts",
-    "test:integration": "vitest run src/__tests__/integration.test.ts",
+    "test:integration": "vitest run src/__tests__/integration.test.ts src/__tests__/selection-queue.test.ts",
     "db:migrate:deploy": "prisma migrate deploy"
   },
   "prisma": {

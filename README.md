@@ -35,7 +35,7 @@ Seed scripts are development fixtures. Do not run them against a production data
 
 Every business API requires a signed session and reloads the user's current active account and permissions. Administrators manage users, events, final decisions, imports, and exports. Selectors can read only events with an active membership and candidates assigned to that membership. They submit evaluations under their own identity; evaluation updates never change the administrator's final decision.
 
-An event's RH/technical evaluation requirements (at least one in total) determine assignment distribution. A selector's capacity (`targetCandidates`) is optional: empty means automatic. Assignments are spread fairly, and while no evaluation has been recorded they are also trimmed and rebalanced after every configuration change. Once evaluations exist, assignments are only added.
+An event’s RH/technical requirements (at least one in total) determine available evaluation slots in the shared queue. A selector’s capacity (`targetCandidates`) is optional: empty means unlimited. Candidatures are reserved on demand, one per selector at a time; completed reviews are preserved.
 
 Candidates are never silently left without evaluators: a CSV import is rejected entirely unless every candidate can receive the required number, and configuration or capacity changes that would create a shortage are refused with the reason. Before the selection starts, removing a selector without a possible replacement is refused too; afterwards it is allowed and returns a warning.
 
@@ -43,7 +43,7 @@ Removing a selector deactivates their membership. Removing a user deactivates th
 
 Configure RH/Technique field allowlists in the administrator event dashboard → Configuration. All profile fields, including names, are filtered by the API; administrators see all fields. Legacy events without a policy use restricted track defaults (contact fields hidden). Clearing every checkbox explicitly denies all profile fields. Candidate IDs and workflow status remain available for navigation.
 
-The administrator event dashboard also controls evaluation requirements, selector workload caps, redistribution, and displays missing assignments per candidate and track. Final acceptance is serialized against the event quota, including concurrent requests. Reviewed candidates leave the selector queue only after a successful save; **Mes évaluations** retains their decisions, comments and change history. Closed events are read-only. Archiving retains database records and audit history.
+The administrator event dashboard also controls evaluation requirements, selector workload caps and queue capacity, and displays completed and reserved slots per candidate and track. Final acceptance is serialized against the event quota, including concurrent requests. Reviewed candidates leave the selector queue only after a successful save; **Mes évaluations** retains their decisions, comments and change history. Closed events are read-only. Archiving retains database records and audit history.
 
 ## Imports and Google Sheets exports
 
@@ -79,10 +79,10 @@ The database regression suite requires a separate PostgreSQL database. It refuse
 
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@localhost:5433/platforme_selection_regression npm run db:migrate:deploy
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/platforme_selection_regression DATABASE_URL=postgresql://postgres:postgres@localhost:5433/platforme_selection_regression npm run test:integration
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/platforme_selection_regression DATABASE_URL=postgresql://postgres:postgres@localhost:5433/platforme_selection_regression npx vitest run src/__tests__/integration.test.ts src/__tests__/selection-queue.test.ts
 ```
 
-The suite creates uniquely named temporary users/events and removes its own records afterward. It checks concurrent imports, assignment distribution, persisted evaluations/history, session/role enforcement, field visibility, closed events, email normalization, and selector deactivation. Ordinary `npm test` runs the unit suite and skips database tests unless the explicit test database variables are set.
+The suite creates uniquely named temporary users/events and removes its own records afterward. It checks concurrent imports, shared queue concurrency and reservation expiry, persisted evaluations/history, session/role enforcement, field visibility, closed events, email normalization, and selector deactivation. Ordinary `npm test` runs the unit suite and skips database tests unless the explicit test database variables are set.
 
 The lockfile includes a patched Effect 3 override for Prisma's configuration package, whose upstream dependency was pinned to an affected version. Keep that override until the upstream pin moves to a patched release, and revalidate it when upgrading Prisma.
 
@@ -96,3 +96,29 @@ The lockfile includes a patched Effect 3 override for Prisma's configuration pac
 **Gotchas and alternatives:** Google calls run outside database transactions to avoid holding locks during network waits. Retry records reuse their tab identity. Local tests mock Google transport, so credentials, sharing and live Google behavior still need deployment verification.
 
 **Knowledge check:** if two administrators accept candidates for the last remaining place simultaneously, what prevents overbooking? The event row lock makes the second transaction recount accepted candidates after the first commits.
+
+## Shared selection queue
+
+Selectors open an event’s **Mes candidatures** screen to claim the first eligible candidature in their RH or Technical track. There is one active reservation per selector/event. A candidature stays available to other distinct selectors until completed evaluations plus live reservations reach the configured requirement. **En attente counts as a completed evaluation**, exactly like accept/reject. Completed evaluations remain counted if their author later leaves the event.
+
+Reservations expire after five minutes. The visible workspace renews them every thirty seconds while there has been recent user activity. An empty queue checks for available work every ten seconds. Closing a tab or remaining idle stops renewal; expired work returns to the pool on the next claim. Reloading or opening another tab resumes the same active reservation. Manual per-selector capacities remain workload limits; an empty capacity means unlimited.
+
+`POST /api/events/:id/queue` claims/resumes a candidate, `PATCH` renews it, and `DELETE` releases it. Renewal/release accept `candidateId` and `leaseToken`. A first evaluation must include the matching unexpired `leaseToken`; existing reviews can still be edited from **Mes évaluations** while the event is open. The API scopes fields and candidates to the authenticated selector.
+
+**Core mechanism:** event-row locks and database transactions serialize claims, submissions, configuration changes and closure. First submissions recount completed evaluations; retries of an unchanged decision do not duplicate its history. No background worker or Redis is needed: eligibility is derived from persistent reviews and expiring reservations.
+
+**Key syntax and idioms:** Prisma `$transaction` and PostgreSQL `FOR UPDATE` protect the slot count; a random lease token prevents a stale tab from submitting after its slot has been reclaimed. The UI only advances after the decision is saved.
+
+**Gotchas and alternatives:** an empty queue may mean others currently hold the remaining slots. The migration returns unfinished preassignments to the shared pool while preserving completed reviews and their histories. Polling is only for discovery/renewal; it does not grant permission to evaluate without a reservation.
+
+**Knowledge check:** if two selectors request the last slot together, why does only one get it? The event-row lock makes the second request count the first reservation before choosing a candidate.
+
+## UUID identifiers
+
+All internal primary keys and references (including import batches, audit entities and session user IDs) use native PostgreSQL UUID columns. API bodies and URL parameters carry UUID strings. Quantities, original CSV row numbers and external Google sheet IDs remain numeric. New records receive Prisma UUID defaults.
+
+The `20261130120000_uuid_identifiers` migration runs atomically: it maps each existing key once, rewrites foreign keys and known audit-detail references, then restores foreign-key constraints. It preserves records and evaluation histories. Existing numeric bookmarks must be replaced by links from the event list; old numeric sessions must sign in again. In local bypass mode the configured account is resolved by email automatically.
+
+Queue ordering uses the event’s CSV row number; audit-log pagination uses creation time plus UUID as a tie-breaker. Random UUID order must not be used as a substitute for import or chronological order.
+
+**Core mechanism:** one temporary mapping per table keeps a record’s new UUID identical across every reference. **Key idiom:** `String @id @default(uuid()) @db.Uuid` keeps TypeScript and PostgreSQL aligned. **Gotcha:** converting only the primary key leaves broken relationships and numeric URL parsing. **Knowledge check:** what happens to an evaluation if its assignment gets a different UUID in two places? The foreign key fails; the shared mapping prevents that mismatch.

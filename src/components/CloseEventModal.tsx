@@ -11,7 +11,7 @@ import styles from "./CloseEventModal.module.css";
 interface CloseEventModalProps {
   isOpen: boolean;
   onClose: () => void;
-  eventId: number;
+  eventId: string;
   eventName: string;
 }
 

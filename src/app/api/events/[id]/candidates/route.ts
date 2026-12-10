@@ -7,7 +7,7 @@ export const GET = withApiAuth(
     _request: NextRequest,
     context: RouteContext<"/api/events/[id]/candidates">,
   ) => {
-    const eventId = Number((await context.params).id);
+    const eventId = (await context.params).id;
     const event = await prisma.event.findUnique({
       where: { id: eventId },
       select: { name: true, status: true },

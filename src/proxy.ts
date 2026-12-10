@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
     const event = path.match(/^\/events\/([^/]+)(?:\/|$)/);
     if (event) {
       try {
-        requireEventAccess(actor, Number(event[1]));
+        requireEventAccess(actor, event[1]);
       } catch {
         return NextResponse.redirect(new URL("/events", request.url));
       }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import styles from "@/app/events/[id]/selectorDashboard.module.css";
 interface CandidateSummary {
-  id: number;
+  id: string;
   nom: string;
   prenom: string;
   evaluations?: Array<{ selectorType: string; decision: string | null }>;
@@ -13,7 +13,7 @@ export function SelectorDashboardView({
   eventName,
   candidates,
 }: {
-  eventId: number;
+  eventId: string;
   eventName: string;
   candidates: CandidateSummary[];
 }) {
@@ -30,7 +30,7 @@ export function SelectorDashboardView({
     : 0;
   const toReview = candidates.filter((c) => !c.evaluations?.some((e) => e.selectorType === type && e.decision));
   const stats = [
-    ["Assignées", candidates.length],
+    ["Prises en charge", candidates.length],
     ["Évaluées", reviewed],
     ["Restantes", candidates.length - reviewed],
     ["Progression", `${progress}%`],
@@ -61,14 +61,15 @@ export function SelectorDashboardView({
         </p>
       </div>
       <div className={styles.candidaturesFullCard}>
-        <h2 className={styles.cardTitle}>Mes candidatures</h2>
-        {!toReview.length && <p>Toutes vos candidatures ont été évaluées.</p>}
+        <h2 className={styles.cardTitle}>File de sélection</h2>
+        <p>Une candidature est réservée à chaque demande. Après votre décision, la suivante est proposée automatiquement.</p>
+        {!toReview.length && <p>Demandez la prochaine candidature dans la file partagée.</p>}
         {toReview.slice(0, 5).map((c) => (
           <div key={c.id} className={styles.candidateItemRow}>
             <span>
               {c.prenom} {c.nom}
             </span>
-            <Link href={`/events/${eventId}/candidatures/${c.id}`}>
+            <Link href={`/events/${eventId}/candidatures`}>
               Évaluer le dossier
             </Link>
           </div>
@@ -77,7 +78,7 @@ export function SelectorDashboardView({
           href={`/events/${eventId}/candidatures`}
           className={styles.viewMoreBtn}
         >
-          Voir mes candidatures
+          Commencer la sélection
         </Link>
       </div>
     </div>

@@ -6,6 +6,6 @@ export const DELETE = withApiAuth(
     _request: NextRequest,
     context: RouteContext<"/api/users/[userId]">,
   ) => {
-    return deactivateUser(Number((await context.params).userId));
+    return deactivateUser((await context.params).userId);
   },
 );

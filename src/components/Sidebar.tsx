@@ -21,7 +21,7 @@ import { ASSETS } from "@/lib/theme";
 import { useAuth } from "@/context/AuthContext";
 
 export interface EventContext {
-  id: number;
+  id: string;
   name: string;
 }
 

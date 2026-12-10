@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import type { CandidateDetail } from "@/services/candidateService";
@@ -34,10 +34,10 @@ const hasContent = (candidate: CandidateDetail, key: keyof CandidateDetail) => {
 };
 
 interface Props {
-  eventId: number;
+  eventId: string;
   eventName: string;
   initialCandidates?: CandidateDetail[];
-  initialCandidateId?: number;
+  initialCandidateId?: string;
   onEvaluationSuccess?: () => void;
   mode?: "queue" | "history";
 }
@@ -47,7 +47,7 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
   const selectorType = user?.role === "SELECTOR_RH" ? "RH" : "Technique";
   const needsEvaluation = (candidate: CandidateDetail) => mode === "history" ? candidate.evaluations.some((e) => e.selectorType === selectorType && e.decision) : !candidate.evaluations.some((e) => e.selectorType === selectorType && e.decision);
   const [candidates, setCandidates] = useState(() => initialCandidates.filter(needsEvaluation));
-  const [selectedId, setSelectedId] = useState<number | undefined>(initialCandidateId ?? initialCandidates[0]?.id);
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialCandidateId ?? initialCandidates[0]?.id);
   const [loading, setLoading] = useState(true);
   const [closed, setClosed] = useState(false);
   const [comment, setComment] = useState("");
@@ -57,6 +57,26 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
+  const reservation = useRef<{ candidateId: string; leaseToken: string } | null>(null);
+  const lastActivity = useRef(0);
+  const [queueReason, setQueueReason] = useState("");
+  const [reservationLost, setReservationLost] = useState(false);
+  const queueBusy = useRef(false);
+  const pullNext = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetch(`/api/events/${eventId}/queue`, { method: "POST", signal, cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Impossible de charger la file.");
+    if (signal?.aborted) return;
+    reservation.current = data.candidate ? { candidateId: data.candidate.id, leaseToken: data.leaseToken } : null;
+    lastActivity.current = Date.now();
+    setReservationLost(false);
+    setCandidates(data.candidate ? [data.candidate] : []);
+    setSelectedId(data.candidate?.id);
+    setComment("");
+    setQuery("");
+    setClosed(data.eventStatus === "termine");
+    setQueueReason(data.reason ?? "");
+  }, [eventId]);
   const [visibleColumns, setVisibleColumns] = useState(columns.map((c) => c.key));
   const evaluationOf = (candidate: CandidateDetail) => candidate.evaluations.find((e) => e.selectorType === selectorType);
 
@@ -69,6 +89,10 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     const controller = new AbortController();
     async function load() {
       try {
+        if (mode === "queue") {
+          await pullNext(controller.signal);
+          return;
+        }
         const response = await fetch(`/api/events/${eventId}/candidates`, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error("Impossible de charger les candidatures.");
         const data = await response.json();
@@ -90,7 +114,43 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     }
     void load();
     return () => controller.abort();
-  }, [eventId, initialCandidateId, selectorType, mode]);
+  }, [eventId, initialCandidateId, selectorType, mode, pullNext]);
+
+  useEffect(() => {
+    if (mode !== "queue" || closed || reservationLost) return;
+    const controller = new AbortController();
+    const activity = () => { lastActivity.current = Date.now(); };
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
+    let ticks = 0;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState === "hidden" || saving.current || queueBusy.current) return;
+      queueBusy.current = true;
+      try {
+        const lease = reservation.current;
+        if (!lease) {
+          await pullNext(controller.signal);
+        } else if (++ticks % 3 === 0 && Date.now() - lastActivity.current < 5 * 60 * 1000) {
+          const response = await fetch(`/api/events/${eventId}/queue`, {
+            method: "PATCH", signal: controller.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(lease),
+          });
+          if (!response.ok && !saving.current && reservation.current?.leaseToken === lease.leaseToken) {
+            const data = await response.json();
+            if (response.status === 409 || response.status === 403) setReservationLost(true);
+            throw new Error(data.error || "Renouvellement impossible.");
+          }
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Erreur réseau.");
+      } finally { queueBusy.current = false; }
+    }, 10000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", activity);
+      window.removeEventListener("keydown", activity);
+    };
+  }, [eventId, mode, closed, reservationLost, queueReason, pullNext]);
 
   const filtered = candidates.filter((candidate) => {
     const text = [candidate.prenom, candidate.nom, candidate.email, candidate.education].join(" ").toLowerCase();
@@ -99,9 +159,8 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
   const current = candidates.find((candidate) => candidate.id === selectedId);
   const index = filtered.findIndex((candidate) => candidate.id === selectedId);
   const evaluation = current ? evaluationOf(current) : undefined;
-  const remaining = candidates.filter((candidate) => !evaluationOf(candidate)?.decision).length;
   const select = (candidate: CandidateDetail) => {
-    if (saving.current) return;
+    if (saving.current || candidate.id === selectedId) return;
     setSelectedId(candidate.id);
     setComment(evaluationOf(candidate)?.comment ?? "");
     setError("");
@@ -131,27 +190,31 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     try {
       const response = await fetch("/api/evaluations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidateId: candidate.id, decision, comment: candidateComment.trim() }),
+        body: JSON.stringify({ candidateId: candidate.id, decision, comment: candidateComment.trim(), ...(mode === "queue" ? { leaseToken: reservation.current?.leaseToken } : {}) }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Évaluation non enregistrée.");
-      const savedIndex = filtered.findIndex((row) => row.id === candidate.id);
-      const nextRows = filtered.filter((row) => row.id !== candidate.id);
-      const next = nextRows[Math.min(Math.max(savedIndex, 0), nextRows.length - 1)];
+      if (!response.ok) {
+        if (mode === "queue" && [403, 409].includes(response.status)) setReservationLost(true);
+        throw new Error(data.error || "Évaluation non enregistrée.");
+      }
       if (mode === "queue") {
-        setCandidates((rows) => rows.filter((row) => row.id !== candidate.id));
-        setSelectedId(next?.id);
-        setComment(next ? evaluationOf(next)?.comment ?? "" : "");
+        reservation.current = null;
+        setCandidates([]);
+        setSelectedId(undefined);
+        setComment("");
+        setNotice(`${decisionLabels[decision]} · Décision enregistrée`);
+        onEvaluationSuccess?.();
+        await pullNext();
       } else {
         const saved = data.evaluation;
         setCandidates((rows) => rows.map((row) => row.id !== candidate.id ? row : { ...row, evaluations: [
           ...row.evaluations.filter((e) => e.selectorType !== selectorType),
           { id: saved.id, selectorName: user?.name ?? "", selectorType, decision: saved.decision, comment: saved.comment ?? "", evaluatedAt: saved.evaluatedAt,
-            history: [{ id: -Date.now(), previousDecision: evaluationOf(candidate)?.decision ?? null, newDecision: saved.decision, previousComment: evaluationOf(candidate)?.comment ?? null, newComment: saved.comment, modifiedAt: saved.evaluatedAt }, ...(evaluationOf(candidate)?.history ?? [])] },
+            history: [{ id: crypto.randomUUID(), previousDecision: evaluationOf(candidate)?.decision ?? null, newDecision: saved.decision, previousComment: evaluationOf(candidate)?.comment ?? null, newComment: saved.comment, modifiedAt: saved.evaluatedAt }, ...(evaluationOf(candidate)?.history ?? [])] },
         ] }));
       }
       setNotice(`${decisionLabels[decision]} · Décision enregistrée`);
-      onEvaluationSuccess?.();
+      if (mode === "history") onEvaluationSuccess?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur réseau. Réessayez.");
     } finally {
@@ -167,9 +230,9 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
   const actions = (candidate = current) => {
     const decision = candidate ? evaluationOf(candidate)?.decision : null;
     return <div className={styles.decisionButtons} aria-label={candidate ? `Décision pour ${candidateName(candidate)}` : "Votre décision"} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className={styles.pending} disabled={!candidate || submitting || closed} aria-pressed={decision === "en_attente"} onClick={() => void save("en_attente", candidate)}>En attente</button>
-      <button type="button" className={styles.reject} disabled={!candidate || submitting || closed} aria-pressed={decision === "rejeter"} onClick={() => void save("rejeter", candidate)}>Refuser</button>
-      <button type="button" className={styles.accept} disabled={!candidate || submitting || closed} aria-pressed={decision === "accepter"} onClick={() => void save("accepter", candidate)}>Accepter</button>
+      <button type="button" className={styles.pending} disabled={!candidate || submitting || closed || reservationLost} aria-pressed={decision === "en_attente"} onClick={() => void save("en_attente", candidate)}>En attente</button>
+      <button type="button" className={styles.reject} disabled={!candidate || submitting || closed || reservationLost} aria-pressed={decision === "rejeter"} onClick={() => void save("rejeter", candidate)}>Refuser</button>
+      <button type="button" className={styles.accept} disabled={!candidate || submitting || closed || reservationLost} aria-pressed={decision === "accepter"} onClick={() => void save("accepter", candidate)}>Accepter</button>
     </div>;
   };
 
@@ -177,15 +240,16 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     <header className={styles.toolbar}>
       <div><Link className={styles.back} href={`/events/${eventId}`}>← {eventName}</Link>
         <h1>{mode === "history" ? "Mes évaluations" : "Mes candidatures"} <span>{candidates.length}</span></h1>
-        <p>{closed ? "Événement clôturé · Lecture seule" : mode === "history" ? "Consultez ou modifiez vos évaluations enregistrées" : `${remaining} non évaluées · Décidez à droite de chaque ligne`}</p><Link href={`/events/${eventId}/${mode === "history" ? "candidatures" : "evaluations"}`}>{mode === "history" ? "Candidatures à évaluer" : "Mes évaluations enregistrées"}</Link></div>
+        <p>{closed ? "Événement clôturé · Lecture seule" : mode === "history" ? "Consultez ou modifiez vos évaluations enregistrées" : "File partagée · Une candidature réservée à la fois"}</p><Link href={`/events/${eventId}/${mode === "history" ? "candidatures" : "evaluations"}`}>{mode === "history" ? "Candidatures à évaluer" : "Mes évaluations enregistrées"}</Link></div>
     </header>
     <div className={styles.feedback} aria-live="polite">
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {notice && <p role="status" className={styles.success}>{notice}</p>}
       {submitting && <p role="status">Enregistrement…</p>}
+      {mode === "queue" && (reservationLost || error && !current) && <button disabled={submitting} onClick={() => { setError(""); void pullNext().catch((err) => setError(err.message)); }}>Reprendre la sélection</button>}
     </div>
     <div className={styles.sheetControls}>
-      <input disabled={submitting} aria-label="Rechercher une candidature" placeholder="Rechercher un nom, email…" value={query} onChange={(e) => updateFilter(e.target.value)} />
+      {mode === "history" && <input disabled={submitting} aria-label="Rechercher une candidature" placeholder="Rechercher un nom, email…" value={query} onChange={(e) => updateFilter(e.target.value)} />}
       <details className={styles.columns}><summary>Colonnes</summary><fieldset><legend>Colonnes visibles</legend>{availableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={(e) => setVisibleColumns((keys) => e.target.checked ? [...keys, column.key] : keys.filter((key) => key !== column.key))} />{column.label}</label>)}</fieldset></details>
     </div>
     <div className={styles.sheet}>
@@ -210,9 +274,9 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     </article>}
     {current && <div className={styles.note}><label htmlFor="evaluation-comment">Commentaire pour {current.prenom || candidateName(current)}</label><textarea id="evaluation-comment" disabled={submitting || closed} value={comment} maxLength={10000} onChange={(e) => setComment(e.target.value)} placeholder="Justifiez votre décision (optionnel)…" /></div>}
     {mode === "history" && current && <details className={styles.note}><summary>Historique des décisions et commentaires</summary>{evaluation?.history?.map((entry) => <p key={entry.id}>{new Date(entry.modifiedAt).toLocaleString("fr-FR")} · {entry.previousDecision || "Sans décision"} → {entry.newDecision} · {entry.previousComment || "Sans commentaire"} → {entry.newComment || "Sans commentaire"}</p>)}</details>}
-    {!candidates.length && <div className={styles.empty}><p>{mode === "history" ? "Aucune évaluation enregistrée." : "Toutes vos candidatures ont été évaluées."}</p><Link href={`/events/${eventId}`}>Retour au tableau de bord</Link></div>}
+    {!candidates.length && <div className={styles.empty}><p>{mode === "history" ? "Aucune évaluation enregistrée." : (closed ? "Événement clôturé." : queueReason === "capacity" ? "Votre capacité d’évaluation est atteinte." : "Aucune candidature disponible pour le moment. La file se met à jour automatiquement.")}</p><Link href={`/events/${eventId}`}>Retour au tableau de bord</Link></div>}
     {current && <footer className={styles.mobileActions}>
-      <div className={styles.navigation}><button disabled={index <= 0 || submitting} onClick={() => select(filtered[index - 1])}>← Précédente</button><span>{index >= 0 ? index + 1 : "—"} / {filtered.length}</span><button disabled={index < 0 || index >= filtered.length - 1 || submitting} onClick={() => select(filtered[index + 1])}>Suivante →</button></div>
+      {mode === "history" && <div className={styles.navigation}><button disabled={index <= 0 || submitting} onClick={() => select(filtered[index - 1])}>← Précédente</button><span>{index >= 0 ? index + 1 : "—"} / {filtered.length}</span><button disabled={index < 0 || index >= filtered.length - 1 || submitting} onClick={() => select(filtered[index + 1])}>Suivante →</button></div>}
       {actions()}
     </footer>}
   </section>;

@@ -8,7 +8,7 @@ import {
 import { prisma } from "@/lib/prisma";
 
 export const GET = withApiAuth(async (request: NextRequest) => {
-  const eventId = Number(request.nextUrl.searchParams.get("eventId"));
+  const eventId = request.nextUrl.searchParams.get("eventId") ?? "";
   const actor = await getActor();
   requireEventAccess(actor, eventId);
   return NextResponse.json(
@@ -21,7 +21,7 @@ export const GET = withApiAuth(async (request: NextRequest) => {
 });
 export const POST = withApiAuth(async (request: NextRequest) => {
   const body = await request.json();
-  const eventId = Number(body.eventId);
+  const eventId = body.eventId;
   const actor = await getActor();
   requireEventAccess(actor, eventId);
   if (

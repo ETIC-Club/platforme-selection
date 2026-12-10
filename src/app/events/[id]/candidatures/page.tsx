@@ -16,7 +16,7 @@ interface CandidaturesPageProps {
 
 export default function CandidaturesPage({ params }: CandidaturesPageProps) {
   const resolvedParams = use(params);
-  const eventId = Number(resolvedParams.id);
+  const eventId = resolvedParams.id;
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 

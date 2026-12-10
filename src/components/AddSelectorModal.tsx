@@ -19,12 +19,12 @@ import styles from "./AddSelectorModal.module.css";
 // ────────────────────────────────────────────────────────────────
 
 interface EventOption {
-  id: number;
+  id: string;
   name: string;
 }
 
 interface UserOption {
-  id: number;
+  id: string;
   name: string;
   email: string;
   role: string;
@@ -32,8 +32,8 @@ interface UserOption {
 }
 
 interface AddSelectorModalProps {
-  eventId?: number;
-  existingSelectorUserIds?: number[];
+  eventId?: string;
+  existingSelectorUserIds?: string[];
   existingSelectorEmails?: string[];
   onClose: () => void;
   /** Called after at least one selector was added, with how many succeeded. */
@@ -52,7 +52,7 @@ export function AddSelectorModal({
   onClose,
   onSelectorAdded,
 }: AddSelectorModalProps) {
-  const [selectedEventId, setSelectedEventId] = useState<number | null>(
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(
     fixedEventId ?? null,
   );
   const [events, setEvents] = useState<EventOption[]>([]);
@@ -99,7 +99,7 @@ export function AddSelectorModal({
           const data = await res.json();
           if (isMounted && data.events) {
             const list: EventOption[] = data.events.map(
-              (e: { id: number; name: string }) => ({
+              (e: { id: string; name: string }) => ({
                 id: e.id,
                 name: e.name,
               }),
@@ -218,7 +218,7 @@ export function AddSelectorModal({
     inputRef.current?.focus();
   };
 
-  const handleRemoveSelected = (userId: number) => {
+  const handleRemoveSelected = (userId: string) => {
     setSelectedUsers((current) => current.filter((u) => u.id !== userId));
   };
 
@@ -397,7 +397,7 @@ export function AddSelectorModal({
           ) : (
             <select
               value={selectedEventId ?? ""}
-              onChange={(e) => setSelectedEventId(Number(e.target.value))}
+              onChange={(e) => setSelectedEventId(e.target.value)}
               required
             >
               {events.map((ev) => (

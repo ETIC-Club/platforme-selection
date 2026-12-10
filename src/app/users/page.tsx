@@ -11,7 +11,7 @@ import styles from "../admin/users/users.module.css";
 import { ListSkeleton, TableRowsSkeleton } from "@/components/Skeleton";
 
 type User = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   joined: string;
@@ -38,13 +38,13 @@ export default function UsersPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const toggleMenu = (userId: number, trigger: HTMLButtonElement) => {
+  const toggleMenu = (userId: string, trigger: HTMLButtonElement) => {
     if (openMenuId === userId) { setOpenMenuId(null); return; }
     const rect = trigger.getBoundingClientRect();
     menuTrigger.current = trigger;

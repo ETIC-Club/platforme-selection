@@ -27,14 +27,14 @@ interface SelectorsPageProps {
 }
 
 interface SelectorItem {
-  id: number;
+  id: string;
   selectorType: "RH" | "Technique";
   isActive: boolean;
   addedAt: string;
   reviewedCount?: number;
   assignedCount?: number;
   user: {
-    id: number;
+    id: string;
     email: string;
     fullName: string | null;
   };
@@ -42,7 +42,7 @@ interface SelectorItem {
 
 export default function SelectorsPage({ params }: SelectorsPageProps) {
   const resolvedParams = use(params);
-  const eventId = Number(resolvedParams.id);
+  const eventId = resolvedParams.id;
 
   const [selectors, setSelectors] = useState<SelectorItem[]>([]);
   const [loading, setLoading] = useState(true);

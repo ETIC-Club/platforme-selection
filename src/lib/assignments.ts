@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
-import { measureCoverage, planAssignments } from "./assignment-plan";
+import { planAssignments } from "./assignment-plan";
+import { expireReservations } from "./selection-queue";
 
-async function loadState(tx: Prisma.TransactionClient, eventId: number) {
+async function loadState(tx: Prisma.TransactionClient, eventId: string) {
   const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
   const candidates = await tx.candidate.findMany({
     where: { eventId },
@@ -9,13 +10,12 @@ async function loadState(tx: Prisma.TransactionClient, eventId: number) {
     orderBy: { id: "asc" },
   });
   const selectors = await tx.eventSelector.findMany({
-    where: {
-      eventId,
-      isActive: true,
-      user: { isActive: true, isSuperAdmin: false },
-    },
+    where: { eventId },
     include: {
-      assignments: { include: { evaluation: { select: { id: true } } }, orderBy: { id: "asc" } },
+      user: { select: { isActive: true, isSuperAdmin: true } },
+      assignments: { where: { OR: [{ evaluation: { is: { decision: { not: null } } } },
+        { leaseExpiresAt: { gt: new Date() }, eventSelector: { isActive: true, user: { isActive: true, isSuperAdmin: false } } }] },
+        include: { evaluation: { select: { id: true, decision: true } } }, orderBy: { id: "asc" } },
     },
     orderBy: { id: "asc" },
   });
@@ -30,49 +30,25 @@ async function loadState(tx: Prisma.TransactionClient, eventId: number) {
       selectors: selectors.map((s) => ({
         id: s.id,
         type: s.selectorType,
-        capacity: s.targetCandidates,
-        assignments: s.assignments.map((a) => ({ id: a.id, candidateId: a.candidateId, locked: Boolean(a.evaluation) })),
+        capacity: s.isActive && s.user.isActive && !s.user.isSuperAdmin
+          ? s.targetCandidates
+          : s.assignments.filter((a) => a.evaluation?.decision).length,
+        assignments: s.assignments.map((a) => ({ id: a.id, candidateId: a.candidateId, locked: Boolean(a.evaluation?.decision) })),
       })),
     },
   };
 }
 
-/** Current evaluator coverage of an event, without changing anything. */
-export async function eventCoverage(tx: Prisma.TransactionClient, eventId: number) {
+/** Potential coverage of the shared queue, including completed reviews. */
+export async function eventCoverage(tx: Prisma.TransactionClient, eventId: string) {
   const state = await loadState(tx, eventId);
-  return { ...measureCoverage(state.input), selectionStarted: state.selectionStarted };
+  return { ...planAssignments({ ...state.input, rebalance: true }).coverage, selectionStarted: state.selectionStarted };
 }
 
-// Call under lockEvent() so adding selectors, imports, evaluations and closure cannot race.
-export async function distributeAssignments(
-  tx: Prisma.TransactionClient,
-  eventId: number,
-  assignedBy: number,
-) {
-  const { input, selectionStarted } = await loadState(tx, eventId);
-  const plan = planAssignments({ ...input, rebalance: !selectionStarted });
-  const logs: Prisma.LogCreateManyInput[] = [];
-
-  if (plan.remove.length) {
-    // The `evaluation: null` condition guarantees evaluated work is never deleted.
-    await tx.assignment.deleteMany({
-      where: { id: { in: plan.remove.map((r) => r.assignmentId) }, evaluation: { is: null } },
-    });
-    for (const { assignmentId, candidateId, selectorId, type } of plan.remove)
-      logs.push({ userId: assignedBy, action: "UNASSIGN_CANDIDATE", entityType: "Assignment", entityId: assignmentId,
-        details: { eventId, candidateId, selectorId, selectorType: type } });
-  }
-  for (let i = 0; i < plan.create.length; i += 1000) {
-    const batch = plan.create.slice(i, i + 1000);
-    const created = await tx.assignment.createManyAndReturn({
-      data: batch.map((c) => ({ candidateId: c.candidateId, eventSelectorId: c.selectorId, assignedBy })),
-    });
-    const types = new Map(batch.map((c) => [c.selectorId, c.type]));
-    for (const a of created)
-      logs.push({ userId: assignedBy, action: "ASSIGN_CANDIDATE", entityType: "Assignment", entityId: a.id,
-        details: { eventId, candidateId: a.candidateId, selectorId: a.eventSelectorId, selectorType: types.get(a.eventSelectorId) } });
-  }
-  if (logs.length) await tx.log.createMany({ data: logs });
-
-  return { ...plan.coverage, created: plan.create.length, removed: plan.remove.length, selectionStarted };
+// Compatibility for import/configuration callers: validate available capacity,
+// but never preassign work. Only the queue claim endpoint creates reservations.
+export async function distributeAssignments(tx: Prisma.TransactionClient, eventId: string, _assignedBy: string) {
+  void _assignedBy;
+  await expireReservations(tx, eventId);
+  return { ...await eventCoverage(tx, eventId), created: 0, removed: 0 };
 }

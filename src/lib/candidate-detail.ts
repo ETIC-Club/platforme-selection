@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import {
   getActor,
   candidateScope,
@@ -13,12 +14,12 @@ export interface CandidateDetailEvaluation {
   decision: "accepter" | "rejeter" | "en_attente" | null;
   comment: string | null;
   evaluatedAt: string | null; // ISO string - dates get serialized to strings once they cross into JSON
-  history?: Array<{ id: number; previousDecision: string | null; newDecision: string | null; previousComment: string | null; newComment: string | null; modifiedAt: string; modifiedBy: number | null }>;
+  history?: Array<{ id: string; previousDecision: string | null; newDecision: string | null; previousComment: string | null; newComment: string | null; modifiedAt: string; modifiedBy: string | null }>;
 }
 
 export interface CandidateDetail {
-  eventId: number;
-  id: number;
+  eventId: string;
+  id: string;
   fullName: string;
   nom: string | null;
   prenom: string | null;
@@ -38,9 +39,9 @@ export interface CandidateDetail {
  * one in candidates.ts.
  */
 export async function getCandidateDetail(
-  candidateId: number,
+  candidateId: string,
 ): Promise<CandidateDetail | null> {
-  if (!Number.isSafeInteger(candidateId) || candidateId <= 0)
+  if (!isUuid(candidateId))
     throw new HttpError(400, "Identifiant invalide.");
   const actor = await getActor();
   const raw = await prisma.candidate.findFirst({

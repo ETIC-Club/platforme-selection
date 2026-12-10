@@ -15,7 +15,7 @@ import CustomDropdown from "@/components/CustomDropdown";
 
 interface Props {
   candidate: CandidateDetail;
-  eventId: number;
+  eventId: string;
 }
 
 type TabType =
@@ -102,7 +102,7 @@ export function CandidateProfile({ candidate, eventId }: Props) {
 
   if (user && user.role !== "SUPER_ADMIN") return (
     <DashboardLayout hideSearch selectionMode eventContext={{ id: eventId, name: eventName }}>
-      {() => <SelectorCandidatesView eventId={eventId} eventName={eventName} initialCandidateId={candidate.id} />}
+      {() => <SelectorCandidatesView eventId={eventId} eventName={eventName} initialCandidateId={candidate.id} mode={candidate.evaluations.some((e) => e.decision) ? "history" : "queue"} />}
     </DashboardLayout>
   );
 

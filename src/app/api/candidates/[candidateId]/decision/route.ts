@@ -13,7 +13,7 @@ async function PATCHHandler(
   { params }: { params: Promise<{ candidateId: string }> },
 ) {
   const { candidateId: candidateIdParam } = await params;
-  const candidateId = Number(candidateIdParam);
+  const candidateId = candidateIdParam;
   const body = await request.json();
   const status = body.status;
 

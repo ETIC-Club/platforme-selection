@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { withApiAuth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +22,8 @@ async function GETHandler(
   }
 
   const { id: rawId } = await ctx.params;
-  const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = rawId;
+  if (!isUuid(id)) {
     return NextResponse.json({ error: "Invalid selector id" }, { status: 400 });
   }
 
@@ -31,6 +32,7 @@ async function GETHandler(
       where: { id },
       include: {
         user: true,
+        event: { select: { status: true } },
         assignments: {
           include: {
             evaluation: true,
@@ -58,7 +60,7 @@ async function GETHandler(
         : 0;
 
     const status =
-      totalAssignments > 0 && evaluatedCount === totalAssignments
+      (eventSelector.event.status === "termine" || eventSelector.targetCandidates !== null && evaluatedCount >= eventSelector.targetCandidates)
         ? "termine"
         : "en_cours";
 

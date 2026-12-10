@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withApiAuth, getActor, lockEvent, HttpError } from "@/lib/auth";
@@ -8,9 +9,9 @@ import { hasShortage, rejectShortage } from "@/lib/assignment-guard";
 export const POST = withApiAuth(async (request: NextRequest) => {
   const actor = await getActor();
   const form = await request.formData();
-  const eventId = Number(form.get("eventId"));
+  const eventId = String(form.get("eventId") ?? "");
   const file = form.get("file");
-  if (!Number.isSafeInteger(eventId) || eventId <= 0)
+  if (!isUuid(eventId))
     throw new HttpError(400, "eventId invalide.");
   if (!(file instanceof File) || !file.size)
     throw new HttpError(400, "Fichier CSV requis.");

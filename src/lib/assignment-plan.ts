@@ -4,16 +4,16 @@ export type Track = "RH" | "Technique";
 export const TRACKS: Track[] = ["RH", "Technique"];
 
 export interface PlanSelector {
-  id: number;
+  id: string;
   type: Track;
   /** Maximum number of candidates; null means automatic (no limit). */
   capacity: number | null;
   /** `locked` assignments carry an evaluation and are never removed or moved. */
-  assignments: Array<{ id: number; candidateId: number; locked: boolean }>;
+  assignments: Array<{ id: string; candidateId: string; locked: boolean }>;
 }
 
 export interface PlanInput {
-  candidateIds: number[];
+  candidateIds: string[];
   required: Record<Track, number>;
   selectors: PlanSelector[];
   /**
@@ -34,15 +34,15 @@ export interface Coverage {
 }
 
 interface Working {
-  id: number;
+  id: string;
   capacity: number | null;
-  held: Set<number>;
-  locked: Set<number>;
+  held: Set<string>;
+  locked: Set<string>;
 }
 
 const hasRoom = (s: Working) => s.capacity === null || s.held.size < s.capacity;
 
-function countHolders(candidateIds: number[], selectors: Working[]) {
+function countHolders(candidateIds: string[], selectors: Working[]) {
   const counts = new Map(candidateIds.map((id) => [id, 0]));
   for (const s of selectors)
     for (const id of s.held) if (counts.has(id)) counts.set(id, counts.get(id)! + 1);
@@ -52,18 +52,18 @@ function countHolders(candidateIds: number[], selectors: Working[]) {
 // Selectors able to take this candidate, the one with the most free places first.
 // An automatic selector can hold at most every candidate, so among automatic
 // selectors this is simply "least loaded first".
-function eligible(candidateId: number, selectors: Working[], total: number) {
+function eligible(candidateId: string, selectors: Working[], total: number) {
   const room = (s: Working) => (s.capacity ?? total) - s.held.size;
   return selectors
     .filter((s) => !s.held.has(candidateId) && hasRoom(s))
-    .sort((a, b) => room(b) - room(a) || a.held.size - b.held.size || a.id - b.id);
+    .sort((a, b) => room(b) - room(a) || a.held.size - b.held.size || a.id.localeCompare(b.id));
 }
 
 // Level by level: every candidate gets a 1st evaluator before anyone gets a 2nd,
 // so a shortage is shared instead of leaving the last candidates with nobody.
-function fillFairly(candidateIds: number[], required: number, selectors: Working[]) {
+function fillFairly(candidateIds: string[], required: number, selectors: Working[]) {
   const counts = countHolders(candidateIds, selectors);
-  const order = [...candidateIds].sort((a, b) => counts.get(a)! - counts.get(b)! || a - b);
+  const order = [...candidateIds].sort((a, b) => counts.get(a)! - counts.get(b)! || a.localeCompare(b));
   for (let level = 1; level <= required; level++)
     for (const candidateId of order) {
       if (counts.get(candidateId)! >= level) continue;
@@ -76,33 +76,33 @@ function fillFairly(candidateIds: number[], required: number, selectors: Working
 
 // Candidate by candidate: always succeeds from an empty state whenever a complete
 // distribution exists (greedy on largest remaining capacity).
-function fillCompletely(candidateIds: number[], required: number, selectors: Working[]) {
+function fillCompletely(candidateIds: string[], required: number, selectors: Working[]) {
   for (const candidateId of candidateIds)
     for (const selector of eligible(candidateId, selectors, candidateIds.length).slice(0, required))
       selector.held.add(candidateId);
 }
 
-const isComplete = (candidateIds: number[], required: number, selectors: Working[]) =>
+const isComplete = (candidateIds: string[], required: number, selectors: Working[]) =>
   [...countHolders(candidateIds, selectors).values()].every((n) => n >= required);
 
-function trimExcess(candidateIds: number[], required: number, selectors: Working[]) {
+function trimExcess(candidateIds: string[], required: number, selectors: Working[]) {
   const counts = countHolders(candidateIds, selectors);
   for (const candidateId of candidateIds) {
     const removable = selectors
       .filter((s) => s.held.has(candidateId) && !s.locked.has(candidateId))
-      .sort((a, b) => b.held.size - a.held.size || b.id - a.id);
+      .sort((a, b) => b.held.size - a.held.size || b.id.localeCompare(a.id));
     for (const s of removable.slice(0, Math.max(0, counts.get(candidateId)! - required)))
       s.held.delete(candidateId);
   }
 }
 
-function enforceCapacity(candidateIds: number[], selectors: Working[]) {
+function enforceCapacity(candidateIds: string[], selectors: Working[]) {
   for (const s of selectors) {
     if (s.capacity === null || s.held.size <= s.capacity) continue;
     const counts = countHolders(candidateIds, selectors);
     const removable = [...s.held]
       .filter((id) => !s.locked.has(id))
-      .sort((a, b) => counts.get(b)! - counts.get(a)! || b - a);
+      .sort((a, b) => counts.get(b)! - counts.get(a)! || b.localeCompare(a));
     for (const id of removable.slice(0, s.held.size - s.capacity)) s.held.delete(id);
   }
 }
@@ -110,7 +110,7 @@ function enforceCapacity(candidateIds: number[], selectors: Working[]) {
 // Moves pending work from the busiest selectors to the idlest (e.g. one added late).
 function balance(selectors: Working[]) {
   const moveOne = () => {
-    const busiest = [...selectors].sort((a, b) => b.held.size - a.held.size || a.id - b.id);
+    const busiest = [...selectors].sort((a, b) => b.held.size - a.held.size || a.id.localeCompare(b.id));
     for (const from of busiest)
       for (const to of [...busiest].reverse()) {
         if (from.held.size - to.held.size < 2) break;
@@ -130,7 +130,7 @@ export function measureCoverage(input: Omit<PlanInput, "rebalance">): Coverage {
   const { candidateIds, required, selectors } = input;
   const total: Record<Track, number> = { RH: 0, Technique: 0 };
   const full = new Set(candidateIds);
-  const anyone = new Set<number>();
+  const anyone = new Set<string>();
   const reasons: string[] = [];
   for (const type of TRACKS) {
     const pool = selectors.filter((s) => s.type === type);
@@ -162,8 +162,8 @@ export function measureCoverage(input: Omit<PlanInput, "rebalance">): Coverage {
 }
 
 export function planAssignments({ candidateIds, required, selectors, rebalance }: PlanInput) {
-  const create: Array<{ candidateId: number; selectorId: number; type: Track }> = [];
-  const remove: Array<{ assignmentId: number; candidateId: number; selectorId: number; type: Track }> = [];
+  const create: Array<{ candidateId: string; selectorId: string; type: Track }> = [];
+  const remove: Array<{ assignmentId: string; candidateId: string; selectorId: string; type: Track }> = [];
   const result: PlanSelector[] = [];
 
   for (const type of TRACKS) {
@@ -204,7 +204,7 @@ export function planAssignments({ candidateIds, required, selectors, rebalance }
         if (!before.has(candidateId)) create.push({ candidateId, selectorId: selector.id, type });
       result.push({
         ...selector,
-        assignments: [...held].map((candidateId) => before.get(candidateId) ?? { id: 0, candidateId, locked: false }),
+        assignments: [...held].map((candidateId) => before.get(candidateId) ?? { id: "", candidateId, locked: false }),
       });
     }
   }

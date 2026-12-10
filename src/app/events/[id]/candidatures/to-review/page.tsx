@@ -15,7 +15,7 @@ interface PageProps {
 
 export default function ToReviewPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const eventId = Number(resolvedParams.id);
+  const eventId = resolvedParams.id;
   const { user } = useAuth();
   const isAdmin = user?.role === "SUPER_ADMIN";
 

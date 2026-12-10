@@ -20,7 +20,7 @@ export interface CsvImportResult {
 
 /** A selector's progress data for the Selecteur page */
 export interface SelectorViewModel {
-  id: number;
+  id: string;
   name: string;
   email: string;
   roleType: "RH" | "Technique";

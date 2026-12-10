@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getActor, HttpError, lockEvent, withApiAuth } from "@/lib/auth";
@@ -5,17 +6,17 @@ import { prisma } from "@/lib/prisma";
 import { spreadsheetIdFromUrl, writeSelectionTab } from "@/lib/google-sheets";
 
 export const POST = withApiAuth(async (request: NextRequest, context: { params: Promise<{ id: string }> }) => {
-  const id = Number((await context.params).id);
+  const id = (await context.params).id;
   const actor = await getActor();
   const body = await request.json();
-  if (body.exportId !== undefined && (!Number.isSafeInteger(body.exportId) || body.exportId <= 0)) throw new HttpError(400, "Export invalide.");
+  if (body.exportId !== undefined && (!isUuid(body.exportId))) throw new HttpError(400, "Export invalide.");
   const prepared = await prisma.$transaction(async (tx) => {
     await lockEvent(tx, id, false);
     const event = await tx.event.findUniqueOrThrow({ where: { id } });
     if (event.status !== "termine") throw new HttpError(409, "Clôturez l’événement avant l’export.");
     let record = body.exportId ? await tx.export.findFirst({ where: { id: body.exportId, eventId: id, destination: "sheets" } }) : null;
     if (body.exportId && !record) throw new HttpError(404, "Export introuvable.");
-    const candidates = await tx.candidate.findMany({ where: { eventId: id, finalStatus: "accepte" }, orderBy: { id: "asc" } });
+    const candidates = await tx.candidate.findMany({ where: { eventId: id, finalStatus: "accepte" }, orderBy: [{ csvRowNumber: "asc" }, { id: "asc" }] });
     if (!record) record = await tx.export.create({ data: { eventId: id, exportedBy: actor.id, nbCandidatesExported: candidates.length, destination: "sheets", status: "pending",
       spreadsheetId: spreadsheetIdFromUrl(event.googleSheetUrl), sheetId: randomInt(1, 2147483647),
       sheetTabName: `Selection ${id} ${new Date().toISOString().replace(/[:.]/g, "-")}` } });

@@ -11,8 +11,8 @@ import {
 } from "@/lib/auth";
 
 export interface CandidateDetail {
-  id: number;
-  eventId: number;
+  id: string;
+  eventId: string;
   nom: string;
   prenom: string;
   email: string;
@@ -35,25 +35,26 @@ export interface CandidateDetail {
   }>;
   finalStatus: "en_attente" | "accepte" | "refuse" | null;
   evaluations: Array<{
-    id: number;
+    id: string;
     selectorName: string;
     selectorType: "RH" | "Technique";
     decision: "accepter" | "rejeter" | "en_attente" | null;
     comment: string;
     evaluatedAt: string;
-    history?: Array<{ id: number; previousDecision: string | null; newDecision: string | null; previousComment: string | null; newComment: string | null; modifiedAt: string }>;
+    history?: Array<{ id: string; previousDecision: string | null; newDecision: string | null; previousComment: string | null; newComment: string | null; modifiedAt: string }>;
   }>;
 }
 
 export async function getCandidatesByEvent(
-  eventId: number,
+  eventId: string,
+  candidateId?: string,
 ): Promise<CandidateDetail[]> {
   const actor = await getActor();
   requireEventAccess(actor, eventId);
   const fields = await visibleFields(actor, eventId);
   const candidates = await prisma.candidate.findMany({
-    where: { eventId, ...candidateScope(actor) },
-    orderBy: { id: "asc" },
+    where: { eventId, ...(candidateId ? { id: candidateId } : {}), ...candidateScope(actor) },
+    orderBy: [{ csvRowNumber: "asc" }, { id: "asc" }],
     include: {
       importBatch: true,
       assignments: {
@@ -108,9 +109,10 @@ export async function getCandidatesByEvent(
 }
 
 export async function submitCandidateEvaluation(data: {
-  candidateId: number;
+  candidateId: string;
   decision: "accepter" | "rejeter" | "en_attente";
   comment: string;
+  leaseToken?: string;
 }) {
   const actor = await getActor();
   if (actor.isSuperAdmin)
@@ -133,11 +135,25 @@ export async function submitCandidateEvaluation(data: {
           isActive: true,
         },
       },
-      include: { evaluation: true },
+      include: { evaluation: true, eventSelector: true },
     });
     if (!assignment)
       throw new HttpError(403, "Cette candidature ne vous est pas attribuée.");
     const previous = assignment.evaluation;
+    if (!previous?.decision && (!data.leaseToken || data.leaseToken !== assignment.leaseToken || !assignment.leaseExpiresAt || assignment.leaseExpiresAt <= new Date()))
+      throw new HttpError(409, "Réservation expirée. Reprenez une candidature dans la file.");
+    if (data.leaseToken && data.leaseToken !== assignment.leaseToken)
+      throw new HttpError(409, "Cette réservation n’est plus valide.");
+    if (previous?.decision === data.decision && (previous.comment ?? "") === data.comment)
+      return { success: true, evaluation: previous };
+    if (!previous?.decision) {
+      const event = await tx.event.findUniqueOrThrow({ where: { id: candidate.eventId } });
+      const required = assignment.eventSelector.selectorType === "RH" ? event.nbEvalRh : event.nbEvalTechnique;
+      const completed = await tx.evaluation.count({ where: { decision: { not: null }, assignment: {
+        candidateId: candidate.id, eventSelector: { selectorType: assignment.eventSelector.selectorType },
+      } } });
+      if (completed >= required) throw new HttpError(409, "Cette candidature a déjà toutes les évaluations requises.");
+    }
     const now = new Date();
     const evaluation = await tx.evaluation.upsert({
       where: { assignmentId: assignment.id },
@@ -155,6 +171,7 @@ export async function submitCandidateEvaluation(data: {
         updatedAt: now,
       },
     });
+    await tx.assignment.update({ where: { id: assignment.id }, data: { leaseExpiresAt: null } });
     await tx.evaluationHistory.create({
       data: {
         evaluationId: evaluation.id,

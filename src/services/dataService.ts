@@ -2,7 +2,7 @@ import { getActor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export interface LogItem {
-  id: number;
+  id: string;
   action: string;
   actorName: string;
   actorRole: string;
@@ -13,7 +13,7 @@ export interface LogItem {
   badgeType: "create" | "assign" | "evaluate" | "auth" | "update";
 }
 
-export async function getSystemLogs(options: { cursor?: number; search?: string; pageSize?: number } = {}): Promise<LogItem[]> {
+export async function getSystemLogs(options: { cursor?: string; search?: string; pageSize?: number } = {}): Promise<LogItem[]> {
   const logs = await prisma.log.findMany({
     where: options.search ? { OR: [
       { action: { contains: options.search, mode: "insensitive" } },
@@ -21,7 +21,7 @@ export async function getSystemLogs(options: { cursor?: number; search?: string;
       { user: { fullName: { contains: options.search, mode: "insensitive" } } },
     ] } : {},
     ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-    include: { user: true }, orderBy: { id: "desc" }, take: options.pageSize ?? 50,
+    include: { user: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: options.pageSize ?? 50,
   });
   return logs.map((log) => ({
     id: log.id, action: log.action, actorName: log.user?.fullName || log.user?.email || "Système",
@@ -34,7 +34,7 @@ export async function getSystemLogs(options: { cursor?: number; search?: string;
 }
 
 export interface ActiveEventItem {
-  id: number;
+  id: string;
   name: string;
   category: string;
   dateSubtitle: string;

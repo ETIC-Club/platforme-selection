@@ -84,7 +84,7 @@ async function ensureUser(email: string, fullName: string, selectorType: "RH" | 
   });
 }
 
-async function createEvent(admin: number, data: {
+async function createEvent(admin: string, data: {
   name: string; description: string | null; quota: number; rh: number; tech: number; sheet?: string | null; createdDaysAgo: number;
 }) {
   const event = await prisma.event.create({ data: {
@@ -97,14 +97,14 @@ async function createEvent(admin: number, data: {
   return event;
 }
 
-async function addSelectors(admin: number, eventId: number, list: Array<{ userId: number; type: "RH" | "Technique"; cap: number; active?: boolean }>) {
+async function addSelectors(admin: string, eventId: string, list: Array<{ userId: string; type: "RH" | "Technique"; cap: number; active?: boolean }>) {
   for (const s of list) {
     const row = await prisma.eventSelector.create({ data: { eventId, userId: s.userId, selectorType: s.type, targetCandidates: s.cap, isActive: s.active ?? true, addedBy: admin } });
     await prisma.log.create({ data: { userId: admin, action: "CREATE_SELECTOR", entityType: "EventSelector", entityId: row.id, details: { eventId, selectorType: s.type, targetCandidates: s.cap } } });
   }
 }
 
-async function importCandidates(admin: number, eventId: number, filename: string, rows: ReturnType<typeof candidateData>[], skipEvery = 0) {
+async function importCandidates(admin: string, eventId: string, filename: string, rows: ReturnType<typeof candidateData>[], skipEvery = 0) {
   const columns = ["nom", "prenom", "email", "telephone", "education", "bio", "competences", "cv_url", "github_url", "motivation", "experience"];
   const batch = await prisma.importBatch.create({ data: { eventId, filename, importedBy: admin, columns, importedAt: daysAgo(6) } });
   let csvRow = 0, source = 1; // l'en-tête = 1 ; des lignes rejetées créent des « trous » de numérotation
@@ -117,10 +117,10 @@ async function importCandidates(admin: number, eventId: number, filename: string
   await prisma.log.create({ data: { userId: admin, action: "IMPORT_CANDIDATES", entityType: "Event", entityId: eventId, details: { inserted: rows.length, skipped: 0, failed: skipEvery ? Math.floor(rows.length / skipEvery) : 0, filename }, createdAt: daysAgo(6) } });
 }
 
-const distribute = (admin: number, eventId: number) => prisma.$transaction((tx) => distributeAssignments(tx, eventId, admin), { timeout: 60000 });
+const distribute = (admin: string, eventId: string) => prisma.$transaction((tx) => distributeAssignments(tx, eventId, admin), { timeout: 60000 });
 
 /** Simule des sélecteurs qui évaluent une part des affectations, avec modifications ultérieures. */
-async function simulateEvaluations(eventId: number, opts: { coverage: number; editRate: number; candidateLimit?: number; force?: Decision }) {
+async function simulateEvaluations(eventId: string, opts: { coverage: number; editRate: number; candidateLimit?: number; force?: Decision }) {
   const assignments = await prisma.assignment.findMany({
     where: { candidate: { eventId } }, include: { eventSelector: true, candidate: true }, orderBy: { id: "asc" },
   });
@@ -148,7 +148,7 @@ async function simulateEvaluations(eventId: number, opts: { coverage: number; ed
 }
 
 /** L'admin tranche les candidats complètement évalués (majorité), dans la limite du quota. */
-async function adminDecides(admin: number, eventId: number, maxAccepted: number) {
+async function adminDecides(admin: string, eventId: string, maxAccepted: number) {
   const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
   const candidates = await prisma.candidate.findMany({ where: { eventId }, include: { assignments: { include: { evaluation: true } } }, orderBy: { id: "asc" } });
   let accepted = 0;

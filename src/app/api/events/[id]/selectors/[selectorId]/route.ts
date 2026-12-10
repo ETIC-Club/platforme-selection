@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { NextRequest, NextResponse } from "next/server";
 import { getActor, withApiAuth, HttpError, lockEvent } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +11,9 @@ export const PATCH = withApiAuth(
     context: RouteContext<"/api/events/[id]/selectors/[selectorId]">,
   ) => {
     const params = await context.params;
-    const eventId = Number(params.id);
-    const id = Number(params.selectorId);
+    const eventId = params.id;
+    const id = params.selectorId;
+    if (!isUuid(id)) throw new HttpError(400, "Identifiant de sélecteur invalide.");
     const body = await request.json();
     const actor = await getActor();
     if (body.isActive !== undefined && typeof body.isActive !== "boolean")
@@ -62,8 +64,9 @@ export const DELETE = withApiAuth(
     context: RouteContext<"/api/events/[id]/selectors/[selectorId]">,
   ) => {
     const params = await context.params;
-    const eventId = Number(params.id);
-    const id = Number(params.selectorId);
+    const eventId = params.id;
+    const id = params.selectorId;
+    if (!isUuid(id)) throw new HttpError(400, "Identifiant de sélecteur invalide.");
     const actor = await getActor();
     const warning = await prisma.$transaction(async (tx) => {
       await lockEvent(tx, eventId);

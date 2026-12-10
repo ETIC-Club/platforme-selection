@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { notFound } from "next/navigation";
 import { getCandidateDetail } from "@/lib/candidate-detail";
 import { CandidateProfile } from "@/components/candidates/CandidateProfile";
@@ -11,9 +12,9 @@ interface PageProps {
 
 export default async function CandidatePage({ params }: PageProps) {
   const resolvedParams = await params;
-  const candidateId = Number(resolvedParams.candidateId);
+  const candidateId = resolvedParams.candidateId;
 
-  if (isNaN(candidateId)) {
+  if (!isUuid(candidateId)) {
     notFound();
   }
 
@@ -21,9 +22,8 @@ export default async function CandidatePage({ params }: PageProps) {
 
   if (
     !candidate ||
-    !Number.isSafeInteger(Number(resolvedParams.id)) ||
-    Number(resolvedParams.id) <= 0 ||
-    candidate.eventId !== Number(resolvedParams.id)
+    !isUuid(resolvedParams.id) ||
+    candidate.eventId !== resolvedParams.id
   ) {
     notFound();
   }
@@ -31,7 +31,7 @@ export default async function CandidatePage({ params }: PageProps) {
   return (
     <CandidateProfile
       candidate={candidate}
-      eventId={Number(resolvedParams.id)}
+      eventId={resolvedParams.id}
     />
   );
 }

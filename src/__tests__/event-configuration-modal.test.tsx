@@ -1,3 +1,4 @@
+import { testId } from "./fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EventConfigurationModal, type EventConfiguration } from "@/components/EventConfigurationModal";
@@ -14,7 +15,7 @@ function setup(status?: string, response: { ok: boolean; body: unknown } = { ok:
   const fetchMock = vi.fn().mockResolvedValue({ ok: response.ok, json: async () => response.body });
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn(), onClose = vi.fn();
-  render(<EventConfigurationModal eventId={7} data={config(status)} onSaved={onSaved} onClose={onClose} />);
+  render(<EventConfigurationModal eventId={testId(7)} data={config(status)} onSaved={onSaved} onClose={onClose} />);
   return { fetchMock, onSaved, onClose };
 }
 
@@ -30,7 +31,7 @@ describe("event configuration popup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/events/7");
+    expect(url).toBe("/api/events/00000000-0000-4000-8000-000000000007");
     expect(init.method).toBe("PATCH");
     expect(JSON.parse(init.body)).toMatchObject({
       name: "AUP5 2027", quotaParticipants: 35, nbEvalRh: 1, nbEvalTechnique: 2,

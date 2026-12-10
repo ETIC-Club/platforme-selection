@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import {
   getActor,
   candidateScope,
@@ -36,7 +37,7 @@ const PAGE_SIZE = 10;
 // computed, so the components don't need to know about assignments/
 // evaluations at all.
 export interface CandidateListItem {
-  id: number;
+  id: string;
   fullName: string;
   email: string | null;
   extraLine: string | null; // TODO: pull from `extraData` once we know which CSV column to show (e.g. school/filière)
@@ -48,15 +49,15 @@ export interface CandidateListItem {
 
 export interface CandidatePage {
   items: CandidateListItem[];
-  nextCursor: number | null;
+  nextCursor: string | null;
   totalMatching: number;
 }
 
 interface GetCandidatesArgs {
-  eventId: number;
+  eventId: string;
   status: CandidateStatusFilter;
   search?: string;
-  cursor?: number | null;
+  cursor?: string | null;
   pageSize?: number;
 }
 
@@ -101,7 +102,7 @@ export async function getCandidates({
   const [rows, totalMatching, event] = await Promise.all([
     prisma.candidate.findMany({
       where,
-      orderBy: { id: "asc" },
+      orderBy: [{ csvRowNumber: "asc" }, { id: "asc" }],
       // cursor pagination: "skip 1, starting right after this id"
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
       take: pageSize + 1, // fetch ONE extra row, just to know if there's more after this page
@@ -161,12 +162,12 @@ export async function getCandidates({
  * separate record of who said what.
  */
 export async function setCandidateDecision(
-  candidateId: number,
+  candidateId: string,
   status: "accepted" | "refused" | "pending" | "none",
 ) {
   const actor = await getActor();
   requireAdmin(actor);
-  if (!Number.isSafeInteger(candidateId) || candidateId <= 0)
+  if (!isUuid(candidateId))
     throw new HttpError(400, "Identifiant invalide.");
   return prisma.$transaction(async (tx) => {
     const candidate = await tx.candidate.findUnique({

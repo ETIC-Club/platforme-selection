@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { testId } from "./fixtures";
+import { isUuid } from "@/lib/uuid";
+import { POST as pullQueue } from "@/app/api/events/[id]/queue/route";
 import { GET as eventGet } from "@/app/api/events/[id]/route";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
@@ -38,16 +41,16 @@ if (enabled && process.env.DATABASE_URL !== process.env.TEST_DATABASE_URL)
     "Set DATABASE_URL to TEST_DATABASE_URL before running database tests.",
   );
 const prefix = `regression-${Date.now()}`;
-let adminId: number;
-let selectorUserId: number;
-let outsiderId: number;
-let eventId: number;
-let selectorId: number;
+let adminId: string;
+let selectorUserId: string;
+let outsiderId: string;
+let eventId: string;
+let selectorId: string;
 let adminToken: string;
 let selectorToken: string;
 let outsiderToken: string;
-const userIds: number[] = [];
-const eventIds: number[] = [];
+const userIds: string[] = [];
+const eventIds: string[] = [];
 function request(
   path: string,
   method = "GET",
@@ -65,8 +68,13 @@ function request(
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 }
-function context(id: number) {
+function context(id: string) {
   return { params: Promise.resolve({ id: String(id) }) };
+}
+async function pull(id: string, token: string) {
+  const response = await pullQueue(request(`/api/events/${id}/queue`, "POST", token), context(id));
+  expect(response.status).toBe(200);
+  return response.json();
 }
 function upload(
   token: string | undefined,
@@ -178,13 +186,13 @@ describe.skipIf(!enabled)("database and API regressions", () => {
       ).status,
     ).toBe(403);
   });
-  it("authorizes the full event identifier rather than a numeric prefix", async () => {
+  it("rejects malformed event identifiers instead of coercing prefixes", async () => {
     const alias = `${eventId}e1`;
     const response = await eventGet(
       request(`/api/events/${alias}`, "GET", selectorToken),
       { params: Promise.resolve({ id: alias }) },
     );
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(400);
     expect(
       (
         await eventGet(request("/api/events/not-a-number", "GET", adminToken), {
@@ -192,6 +200,15 @@ describe.skipIf(!enabled)("database and API regressions", () => {
         })
       ).status,
     ).toBe(400);
+  });
+  it("uses UUID identifiers end to end and rejects numeric IDs and cursors", async () => {
+    expect([adminId, selectorUserId, eventId, selectorId].every(isUuid)).toBe(true);
+    expect((await eventGet(request(`/api/events/${eventId}`, "GET", adminToken), context(eventId))).status).toBe(200);
+    expect((await eventGet(request("/api/events/1", "GET", adminToken), context("1"))).status).toBe(400);
+    expect((await usersPatch(request("/api/users", "PATCH", adminToken, { id: 1, name: "Invalid numeric key" }))).status).toBe(400);
+    expect((await listCandidates(request(`/api/events/${eventId}/candidates-paginated?cursor=1`, "GET", adminToken), context(eventId))).status).toBe(400);
+    expect((await candidateGet(request("/api/candidates/1", "GET", adminToken), { params: Promise.resolve({ candidateId: "1" }) })).status).toBe(400);
+    expect((await selectorPatch(request(`/api/events/${eventId}/selectors/1`, "PATCH", adminToken, { targetCandidates: 1 }), { params: Promise.resolve({ id: eventId, selectorId: "1" }) })).status).toBe(400);
   });
   it("enforces permissions, original row mapping, quota races, coverage, export retries and archival retention", async () => {
     const event = await prisma.event.create({ data: { name: `${prefix}-compliance`, quotaParticipants: 1, nbEvalRh: 1, nbEvalTechnique: 0, googleSheetUrl: "https://docs.google.com/spreadsheets/d/test-spreadsheet/edit" } });
@@ -205,11 +222,12 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     const imported = await upload(adminToken, csv, event.id);
     const importResult = await imported.json();
     expect(importResult).toMatchObject({ inserted: 3, failed: 1, coverage: { unassignedCandidates: 0, missingRh: 0 } });
-    const rows = await prisma.candidate.findMany({ where: { eventId: event.id }, include: { importBatch: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.candidate.findMany({ where: { eventId: event.id }, include: { importBatch: true }, orderBy: { csvRowNumber: "asc" } });
     expect(rows.map((row) => row.sourceRowNumber)).toEqual([2, 5, 6]);
-    expect(rows.every((row) => row.importBatch?.filename === "candidates.csv")).toBe(true);
+    expect(rows.every((row) => row.importBatch?.filename === "candidates.csv" && isUuid(row.id) && isUuid(row.importId))).toBe(true);
     const path = `/api/events/${event.id}`;
     expect((await managementGet(request(`${path}/configuration`, "GET", selectorToken), context(event.id))).status).toBe(403);
+    const claimed = await pull(event.id, selectorToken);
     const defaultRead = await allCandidates(request(`${path}/candidates`, "GET", selectorToken), context(event.id));
     expect((await defaultRead.json()).candidates[0]).toMatchObject({ email: "", bio: "", prenom: "One" });
     expect((await configureEvent(request(path, "PATCH", adminToken, { permissions: { RH: ["bio"], Technique: [] } }), context(event.id))).status).toBe(200);
@@ -223,8 +241,8 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect(await prisma.candidate.count({ where: { eventId: event.id, finalStatus: "accepte" } })).toBe(1);
     expect((await selectorPatch(request(`${path}/selectors/${membership.id}`, "PATCH", adminToken, { targetCandidates: 10 }), { params: Promise.resolve({ id: String(event.id), selectorId: String(membership.id) }) })).status).toBe(200);
     const metrics = await managementGet(request(`${path}/configuration`, "GET", adminToken), context(event.id));
-    expect((await metrics.json()).metrics).toMatchObject({ candidates: 3, assigned: 3, unassigned: 0, required: 3, remaining: 3, accepted: 1 });
-    await evaluate(request("/api/evaluations", "POST", selectorToken, { candidateId: rows[0].id, decision: "accepter", comment: "Audited" }));
+    expect((await metrics.json()).metrics).toMatchObject({ candidates: 3, assigned: 1, unassigned: 2, required: 3, remaining: 3, accepted: 1 });
+    await evaluate(request("/api/evaluations", "POST", selectorToken, { candidateId: rows[0].id, leaseToken: claimed.leaseToken, decision: "accepter", comment: "Audited" }));
     const historyBefore = await prisma.evaluationHistory.count({ where: { evaluation: { assignment: { candidateId: rows[0].id } } } });
     expect(historyBefore).toBe(1);
     const closed = await closeEvent(request(`${path}/close`, "POST", adminToken), context(event.id));
@@ -269,7 +287,7 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     } finally { await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
   });
 
-  it("imports every distinct row during concurrent requests and distributes real assignments", async () => {
+  it("imports every distinct row concurrently without preassigning the shared queue", async () => {
     const results = await Promise.all(
       [0, 1, 2].map((batch) =>
         upload(
@@ -287,18 +305,19 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect(await prisma.candidate.count({ where: { eventId } })).toBe(900);
     expect(
       await prisma.assignment.count({ where: { eventSelectorId: selectorId } }),
-    ).toBe(900);
+    ).toBe(0);
     for (const result of data) {
       expect(result.failed).toBe(0);
       expect(result.skipped).toBe(0);
     }
   }, 120000);
   it("paginates the complete audit log without losing older actions", async () => {
+    await prisma.log.createMany({ data: Array.from({ length: 60 }, () => ({ userId: adminId, action: "AUDIT_PAGINATION_FIXTURE" })) });
     const first = await logsGet(request("/api/logs", "GET", adminToken));
     const page = await first.json(); expect(page.logs).toHaveLength(50); expect(page.nextCursor).toBeTruthy();
     const second = await logsGet(request(`/api/logs?cursor=${page.nextCursor}`, "GET", adminToken));
     const older = await second.json(); expect(older.logs.length).toBeGreaterThan(0);
-    expect(older.logs.some((row: { id: number }) => page.logs.some((recent: { id: number }) => recent.id === row.id))).toBe(false);
+    expect(older.logs.some((row: { id: string }) => page.logs.some((recent: { id: string }) => recent.id === row.id))).toBe(false);
   });
   it("counts malformed rows and normalizes duplicates without crashing", async () => {
     const response = await upload(
@@ -323,8 +342,9 @@ describe.skipIf(!enabled)("database and API regressions", () => {
   });
   it("persists selector evaluations and history, rejects unassigned users, and preserves final decisions", async () => {
     const candidate = await prisma.candidate.findFirstOrThrow({
-      where: { eventId },
+      where: { eventId }, orderBy: { csvRowNumber: "asc" },
     });
+    const claimed = await pull(eventId, selectorToken);
     const path = "/api/evaluations";
     expect(
       (
@@ -343,6 +363,7 @@ describe.skipIf(!enabled)("database and API regressions", () => {
             candidateId: candidate.id,
             decision: "accepter",
             comment: "Persisted regression",
+            leaseToken: claimed.leaseToken,
           }),
         )
       ).status,
@@ -375,17 +396,18 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     ).toBeNull();
   });
   it("round-trips all selector decisions and comments, then applies the administrator's final selection", async () => {
-    const candidate = await prisma.candidate.findFirstOrThrow({ where: { eventId }, orderBy: { id: "desc" } });
+    const claimed = await pull(eventId, selectorToken);
+    const candidate = await prisma.candidate.findUniqueOrThrow({ where: { id: claimed.candidateId } });
     const path = `/api/events/${eventId}/candidates`;
     for (const decision of ["accepter", "rejeter", "en_attente"] as const) {
       const saved = await evaluate(request("/api/evaluations", "POST", selectorToken, {
-        candidateId: candidate.id, decision, comment: `Flow: ${decision}`,
+        candidateId: candidate.id, leaseToken: claimed.leaseToken, decision, comment: `Flow: ${decision}`,
       }));
       expect(saved.status).toBe(200);
       const response = await allCandidates(request(path, "GET", selectorToken), context(eventId));
       expect(response.status).toBe(200);
       const data = await response.json();
-      const row = data.candidates.find((c: { id: number }) => c.id === candidate.id);
+      const row = data.candidates.find((c: { id: string }) => c.id === candidate.id);
       expect(row.evaluations).toHaveLength(1);
       expect(row.evaluations[0]).toMatchObject({ decision, comment: `Flow: ${decision}`, selectorType: "RH" });
       expect(row.finalStatus).toBeNull();
@@ -396,13 +418,13 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect((await finalDecision(request(decisionPath, "PATCH", adminToken, { status: "accepted" }), candidateContext)).status).toBe(200);
     const accepted = await listCandidates(request(`/api/events/${eventId}/candidates-paginated?status=accepted`, "GET", adminToken), context(eventId));
     const acceptedData = await accepted.json();
-    expect(acceptedData.items.some((row: { id: number; finalStatus: string }) => row.id === candidate.id && row.finalStatus === "accepte")).toBe(true);
+    expect(acceptedData.items.some((row: { id: string; finalStatus: string }) => row.id === candidate.id && row.finalStatus === "accepte")).toBe(true);
     expect((await prisma.candidate.findUniqueOrThrow({ where: { id: candidate.id } })).finalStatus).toBe("accepte");
     await finalDecision(request(decisionPath, "PATCH", adminToken, { status: "none" }), candidateContext);
   });
   it("enforces candidate assignment and field visibility in server responses", async () => {
     const candidate = await prisma.candidate.findFirstOrThrow({
-      where: { eventId },
+      where: { eventId }, orderBy: { csvRowNumber: "asc" },
     });
     expect(
       (
@@ -513,19 +535,19 @@ describe.skipIf(!enabled)("database and API regressions", () => {
       context(eventId),
     );
     expect(restored.status).toBe(201);
-    expect((await restored.json()).selector.assignedCount).toBe(900);
+    expect((await restored.json()).selector.assignedCount).toBe(2);
   }, 30000);
   it("closes idempotently, reports missing events, and rejects later imports/evaluations/decisions", async () => {
     expect(
       (
         await closeEvent(
-          request("/api/events/2147483000/close", "POST", adminToken),
-          context(2147483000),
+          request("/api/events/00000000-0000-4000-8000-00007ffffd78/close", "POST", adminToken),
+          context(testId(2147483000)),
         )
       ).status,
     ).toBe(404);
     const candidate = await prisma.candidate.findFirstOrThrow({
-      where: { eventId },
+      where: { eventId }, orderBy: { csvRowNumber: "asc" },
     });
     await finalDecision(
       request(`/api/candidates/${candidate.id}/decision`, "PATCH", adminToken, {
@@ -581,7 +603,7 @@ describe.skipIf(!enabled)("database and API regressions", () => {
       request("/api/history", "GET", adminToken),
     );
     const rows = await response.json();
-    const event = rows.find((row: { id: number }) => row.id === eventId);
+    const event = rows.find((row: { id: string }) => row.id === eventId);
     expect(event.acceptedCount).toBe(1);
     expect(event.rejectedCount).toBe(0);
     expect(event.satisfaction).toBeLessThanOrEqual(100);
@@ -620,20 +642,20 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     const [rh1, rh2, rh3, rh4, tech1] = people;
     const create = (body: object) => createEvent(request("/api/events", "POST", adminToken, { name: `${prefix}-flow`, quotaParticipants: 10, ...body }));
     expect((await create({ nbEvalRh: 0, nbEvalTechnique: 0 })).status).toBe(400);
-    const id = (await (await create({ nbEvalRh: 2, nbEvalTechnique: 1 })).json()).event.id as number;
+    const id = (await (await create({ nbEvalRh: 2, nbEvalTechnique: 1 })).json()).event.id as string;
     eventIds.push(id);
 
     const base = `/api/events/${id}`;
-    const members = new Map<number, number>();
-    const add = async (user: { id: number; email: string; selectorType: string | null }, targetCandidates?: number) => {
+    const members = new Map<string, string>();
+    const add = async (user: { id: string; email: string; selectorType: string | null }, targetCandidates?: number) => {
       const response = await addSelector(request(`${base}/selectors`, "POST", adminToken, { email: user.email, selectorType: user.selectorType, targetCandidates }), context(id));
       expect(response.status).toBe(201);
       members.set(user.id, (await response.json()).selector.id);
     };
-    const params = (userId: number) => ({ params: Promise.resolve({ id: String(id), selectorId: String(members.get(userId)) }) });
-    const capacity = (userId: number, targetCandidates: number | null) =>
+    const params = (userId: string) => ({ params: Promise.resolve({ id: String(id), selectorId: String(members.get(userId)) }) });
+    const capacity = (userId: string, targetCandidates: number | null) =>
       selectorPatch(request(`${base}/selectors/${members.get(userId)}`, "PATCH", adminToken, { targetCandidates }), params(userId));
-    const remove = (userId: number) => removeSelector(request(`${base}/selectors/${members.get(userId)}`, "DELETE", adminToken), params(userId));
+    const remove = (userId: string) => removeSelector(request(`${base}/selectors/${members.get(userId)}`, "DELETE", adminToken), params(userId));
     const configure = (body: object) => configureEvent(request(base, "PATCH", adminToken, body), context(id));
     const csv = "nom,prenom,email\n" + Array.from({ length: 30 }, (_, i) => `N,P,${prefix}-flow-${i}@example.com`).join("\n");
     const loads = async () => Promise.all([...members.values()].map((eventSelectorId) => prisma.assignment.count({ where: { eventSelectorId } })));
@@ -654,20 +676,20 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect(await prisma.candidate.count({ where: { eventId: id } })).toBe(0);
     expect((await capacity(rh2.id, null)).status).toBe(200);
     expect((await upload(adminToken, csv, id)).status).toBe(200);
-    expect(await metrics()).toMatchObject({ candidates: 30, unassigned: 0, missingRh: 0, missingTechnique: 0 });
+    expect(await metrics()).toMatchObject({ candidates: 30, unassigned: 30, missingRh: 0, missingTechnique: 0 });
 
-    // A selector added after the import receives a fair share.
+    // Adding a selector changes capacity without reserving any candidates.
     await add(rh3);
-    expect(await loads()).toEqual([20, 20, 30, 20]);
+    expect(await loads()).toEqual([0, 0, 0, 0]);
 
     // Impossible requirements are refused and change nothing.
     expect((await configure({ nbEvalRh: 4 })).status).toBe(409);
     expect((await prisma.event.findUniqueOrThrow({ where: { id } })).nbEvalRh).toBe(2);
-    expect(await loads()).toEqual([20, 20, 30, 20]);
+    expect(await loads()).toEqual([0, 0, 0, 0]);
     expect((await configure({ nbEvalRh: 0, nbEvalTechnique: 0 })).status).toBe(400);
     // Lowering then raising the requirement trims and refills before the selection starts.
     expect((await configure({ nbEvalRh: 1 })).status).toBe(200);
-    expect(await prisma.assignment.count({ where: { eventSelector: { eventId: id, selectorType: "RH" } } })).toBe(30);
+    expect(await prisma.assignment.count({ where: { eventSelector: { eventId: id, selectorType: "RH" } } })).toBe(0);
     expect((await configure({ nbEvalRh: 2 })).status).toBe(200);
     expect((await metrics()).missingRh).toBe(0);
 
@@ -678,9 +700,9 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect((await metrics()).missingRh).toBe(0);
 
     // After the first evaluation: nothing is removed, and leaving is allowed with a warning.
-    const assignment = await prisma.assignment.findFirstOrThrow({ where: { eventSelectorId: members.get(tech1.id) } });
     const token = await signSession({ userId: tech1.id, email: tech1.email, isSuperAdmin: false });
-    expect((await evaluate(request("/api/evaluations", "POST", token, { candidateId: assignment.candidateId, decision: "accepter" }))).status).toBe(200);
+    const claimed = await pull(id, token);
+    expect((await evaluate(request("/api/evaluations", "POST", token, { candidateId: claimed.candidateId, leaseToken: claimed.leaseToken, decision: "accepter" }))).status).toBe(200);
     expect((await capacity(rh3.id, 1)).status).toBe(409);
     const before = (await prisma.assignment.findMany({ where: { candidate: { eventId: id } }, select: { id: true } })).map((a) => a.id);
     await add(rh4);

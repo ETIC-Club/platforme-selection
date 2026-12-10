@@ -1,3 +1,4 @@
+import { testId } from "./fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AddSelectorModal } from "@/components/AddSelectorModal";
@@ -5,10 +6,10 @@ import { AddSelectorModal } from "@/components/AddSelectorModal";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const users = [
-  { id: 1, name: "Nadia Bouras", email: "nadia@demo.dz", role: "Sélecteur RH", roleType: "selector_rh" },
-  { id: 2, name: "Amine Rezig", email: "amine@demo.dz", role: "Sélecteur Dev", roleType: "selector_dev" },
-  { id: 3, name: "Lydia Ferhat", email: "lydia@demo.dz", role: "Sélecteur Dev", roleType: "selector_dev" },
-  { id: 9, name: "Chef Admin", email: "admin@demo.dz", role: "Admin", roleType: "admin" },
+  { id: testId(1), name: "Nadia Bouras", email: "nadia@demo.dz", role: "Sélecteur RH", roleType: "selector_rh" },
+  { id: testId(2), name: "Amine Rezig", email: "amine@demo.dz", role: "Sélecteur Dev", roleType: "selector_dev" },
+  { id: testId(3), name: "Lydia Ferhat", email: "lydia@demo.dz", role: "Sélecteur Dev", roleType: "selector_dev" },
+  { id: testId(9), name: "Chef Admin", email: "admin@demo.dz", role: "Admin", roleType: "admin" },
 ];
 
 // `failFor` lists emails whose POST is refused by the server.
@@ -23,7 +24,7 @@ function setup(failFor: string[] = []) {
   });
   vi.stubGlobal("fetch", fetchMock);
   const onSelectorAdded = vi.fn(), onClose = vi.fn();
-  render(<AddSelectorModal eventId={5} onSelectorAdded={onSelectorAdded} onClose={onClose} />);
+  render(<AddSelectorModal eventId={testId(5)} onSelectorAdded={onSelectorAdded} onClose={onClose} />);
   return { posts, onSelectorAdded, onClose };
 }
 

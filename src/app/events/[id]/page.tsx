@@ -8,7 +8,7 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import type { CandidateDetail } from "@/services/candidateService";
 
 // Only selectors need their candidate list here; the admin dashboard loads its own data.
-function SelectorHome({ eventId, eventName }: { eventId: number; eventName: string }) {
+function SelectorHome({ eventId, eventName }: { eventId: string; eventName: string }) {
   const [candidates, setCandidates] = useState<CandidateDetail[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -28,7 +28,7 @@ function SelectorHome({ eventId, eventName }: { eventId: number; eventName: stri
 }
 
 export default function InsideEventPage({ params }: { params: Promise<{ id: string }> }) {
-  const eventId = Number(use(params).id);
+  const eventId = use(params).id;
   const eventName = useEventName();
   return <DashboardLayout hideSearch eventContext={{ id: eventId, name: eventName }}>{({ role }) => role === "SUPER_ADMIN"
     ? <AdminEventDashboard key={eventId} eventId={eventId} />

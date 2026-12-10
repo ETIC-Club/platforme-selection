@@ -5,7 +5,7 @@ import type { CandidateDetail } from "@/lib/candidate-detail";
 import styles from "./CandidateDetailModal.module.css";
 
 interface Props {
-  candidateId: number;
+  candidateId: string;
   onClose: () => void;
 }
 

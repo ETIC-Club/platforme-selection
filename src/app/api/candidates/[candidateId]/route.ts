@@ -15,7 +15,7 @@ async function GETHandler(
   { params }: { params: Promise<{ candidateId: string }> },
 ) {
   const { candidateId: candidateIdParam } = await params;
-  const candidateId = Number(candidateIdParam);
+  const candidateId = candidateIdParam;
   const detail = await getCandidateDetail(candidateId);
 
   if (!detail) {

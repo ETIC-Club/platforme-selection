@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "./fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ findUnique: vi.fn(), findFirst: vi.fn(), verify: vi.fn() }));
@@ -19,12 +20,12 @@ describe("development authentication bypass", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("DEV_AUTH_BYPASS", "true");
     vi.stubEnv("DEV_AUTH_EMAIL", " Admin@etic-club.net ");
-    mocks.findUnique.mockResolvedValue({ id: 1, isActive: true });
+    mocks.findUnique.mockResolvedValue({ id: testId(1), isActive: true });
   });
   afterEach(() => vi.unstubAllEnvs());
 
   it("resolves the configured existing user without a cookie", async () => {
-    await expect(getActor(request)).resolves.toMatchObject({ id: 1 });
+    await expect(getActor(request)).resolves.toMatchObject({ id: testId(1) });
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { email: "admin@etic-club.net" },
       include: { eventSelectors: true },
@@ -48,37 +49,37 @@ describe("development authentication bypass", () => {
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
-  it.each([null, { id: 1, isActive: false }])("rejects unavailable users: %j", async (user) => {
+  it.each([null, { id: testId(1), isActive: false }])("rejects unavailable users: %j", async (user) => {
     mocks.findUnique.mockResolvedValue(user);
     await expect(getActor(request)).rejects.toMatchObject({ status: 401 });
   });
 
   it("preserves the signed-in identity when a session exists", async () => {
-    mocks.verify.mockResolvedValue({ userId: 9 });
-    mocks.findUnique.mockResolvedValue({ id: 9, isActive: true });
+    mocks.verify.mockResolvedValue({ userId: testId(9) });
+    mocks.findUnique.mockResolvedValue({ id: testId(9), isActive: true });
     await expect(getActor(new Request(request, {
       headers: { cookie: "session=valid" },
-    }))).resolves.toMatchObject({ id: 9 });
+    }))).resolves.toMatchObject({ id: testId(9) });
     expect(mocks.findUnique).toHaveBeenCalledWith({
-      where: { id: 9 },
+      where: { id: testId(9) },
       include: { eventSelectors: true },
     });
   });
 
   it("keeps the selected development identity across requests", async () => {
-    mocks.findUnique.mockResolvedValue({ id: 4, isActive: true, isSuperAdmin: false });
-    const selected = new Request(request, { headers: { cookie: "etic_dev_actor=4" } });
-    await expect(getActor(selected)).resolves.toMatchObject({ id: 4, isSuperAdmin: false });
-    await expect(getActor(selected)).resolves.toMatchObject({ id: 4 });
+    mocks.findUnique.mockResolvedValue({ id: testId(4), isActive: true, isSuperAdmin: false });
+    const selected = new Request(request, { headers: { cookie: `etic_dev_actor=${testId(4)}` } });
+    await expect(getActor(selected)).resolves.toMatchObject({ id: testId(4), isSuperAdmin: false });
+    await expect(getActor(selected)).resolves.toMatchObject({ id: testId(4) });
     expect(mocks.findUnique).toHaveBeenLastCalledWith({
-      where: { id: 4 }, include: { eventSelectors: true },
+      where: { id: testId(4) }, include: { eventSelectors: true },
     });
   });
 
   it("ignores the selected development identity in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     await expect(getActor(new Request(request, {
-      headers: { cookie: "etic_dev_actor=1" },
+      headers: { cookie: `etic_dev_actor=${testId(1)}` },
     }))).rejects.toMatchObject({ status: 401 });
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
@@ -90,10 +91,10 @@ describe("development authentication bypass", () => {
     });
 
   it.each(["SELECTOR_RH", "SELECTOR_TECHNIQUE", "SUPER_ADMIN"])("switches to an existing %s account", async (role) => {
-    mocks.findFirst.mockResolvedValue({ id: 4 });
+    mocks.findFirst.mockResolvedValue({ id: testId(4) });
     const response = await POST(switchRequest(role));
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toContain("etic_dev_actor=4");
+    expect(response.headers.get("set-cookie")).toContain(`etic_dev_actor=${testId(4)}`);
     expect(response.headers.get("set-cookie")).toContain("HttpOnly");
     expect(mocks.findFirst.mock.calls[0][0].where).toMatchObject({
       isActive: true, isSuperAdmin: role === "SUPER_ADMIN",

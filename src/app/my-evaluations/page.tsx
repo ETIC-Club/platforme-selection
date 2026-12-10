@@ -5,7 +5,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import styles from "@/components/eventManagement.module.css";
 import { CardsSkeleton } from "@/components/Skeleton";
 export default function MyEvaluations() {
-  const [events, setEvents] = useState<Array<{ id: number; name: string; status: string }>>([]);
+  const [events, setEvents] = useState<Array<{ id: string; name: string; status: string }>>([]);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {

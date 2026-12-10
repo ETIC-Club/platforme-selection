@@ -11,7 +11,7 @@ import styles from "./eventManagement.module.css";
 
 type Management = Awaited<ReturnType<typeof eventManagement>>;
 
-export function AdminEventDashboard({ eventId }: { eventId: number }) {
+export function AdminEventDashboard({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [data, setData] = useState<Management | null>(null);
   const [version, setVersion] = useState(0);
@@ -55,7 +55,7 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
   const ready = readiness.every((track) => track.available >= track.required);
   const hasManualCapacity = data.selectors.some((selector) => selector.targetCandidates !== null);
   const stats = [
-    ["Candidatures", m.candidates], ["Affectées", m.assigned], ["Non affectées", m.unassigned],
+    ["Candidatures", m.candidates], ["Prises en charge", m.assigned], ["Sans prise en charge", m.unassigned],
     ["Évaluations nécessaires", m.required], ["Réalisées", m.completed], ["Restantes", m.remaining],
     ["Complètement évaluées", m.fullyEvaluated], ["Acceptées", m.accepted], ["Refusées", m.rejected],
     ["En attente", m.pending], ["Places restantes", Math.max(0, (event.quotaParticipants ?? 0) - m.accepted)],
@@ -81,20 +81,20 @@ export function AdminEventDashboard({ eventId }: { eventId: number }) {
       {!ready && <p><Link href={`/events/${eventId}/selectors`}>Ajouter des sélecteurs</Link> ou réduire le nombre d’évaluations dans « Configuration ».</p>}
     </section>}
     <div className={styles.stats}>{stats.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-    <section className={styles.panel}><h2>Progression des évaluations</h2><p>Seules les participations actives comptent dans la progression. Les anciennes évaluations restent dans l’historique.</p>
+    <section className={styles.panel}><h2>Progression des évaluations</h2><p>Les décisions enregistrées comptent, y compris « En attente ». Les réservations en cours ne sont pas des évaluations terminées.</p>
       {[['RH', m.rhCompleted, m.rhRequired], ['Technique', m.techCompleted, m.techRequired]].map(([label, done, required]) => <label key={label}>{label} : {done} / {required}<progress value={Number(done)} max={Number(required) || 1} /></label>)}
     </section>
     <section className={styles.panel}>
-      <div className={styles.header}><h2>Affectations et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Compléter les affectations</button>}{!closed && hasManualCapacity && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", { automaticCapacity: true })}>Mettre toutes les capacités en automatique</button>}</div></div>
-      <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `${m.missingRh} affectations RH et ${m.missingTechnique} techniques manquantes. ${ready ? "Mettez les capacités en automatique (champ vide)." : "Ajoutez des sélecteurs ou réduisez le nombre d’évaluations requises."}` : "Tous les postes d’évaluation sont affectés."}</p>
-      <div className={styles.scroll}><table><thead><tr><th>Sélecteur</th><th>Type</th><th>Progression</th><th>Capacité</th></tr></thead><tbody>{data.selectors.map((selector) => {
+      <div className={styles.header}><h2>File partagée et sélecteurs</h2><div className={styles.actions}><Link href={`/events/${eventId}/selectors`}>Gérer les sélecteurs</Link>{!closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", {})}>Vérifier la capacité de la file</button>}{!closed && hasManualCapacity && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/assignments`, "POST", { automaticCapacity: true })}>Mettre toutes les capacités en automatique</button>}</div></div>
+      <p role={m.missingRh + m.missingTechnique ? "status" : undefined}>{m.missingRh + m.missingTechnique ? `${m.missingRh} places RH et ${m.missingTechnique} techniques manquantes. ${ready ? "Mettez les capacités en automatique (champ vide)." : "Ajoutez des sélecteurs ou réduisez le nombre d’évaluations requises."}` : "Capacité suffisante. Les candidatures sont réservées à la demande par les sélecteurs."}</p>
+      <div className={styles.scroll}><table><thead><tr><th>Sélecteur</th><th>Type</th><th>Évaluées / prises en charge</th><th>Capacité</th></tr></thead><tbody>{data.selectors.map((selector) => {
         return <tr key={selector.id}><td>{selector.user.fullName || selector.user.email}</td><td>{selector.selectorType}</td><td>{selector.reviewedCount} / {selector.assignedCount}</td><td>
           <form onSubmit={(e) => { e.preventDefault(); const input = new FormData(e.currentTarget); void mutate(`/api/events/${eventId}/selectors/${selector.id}`, "PATCH", { targetCandidates: input.get("capacity") ? Number(input.get("capacity")) : null }); }}><input aria-label={`Capacité de ${selector.user.fullName || selector.user.email}`} name="capacity" key={selector.targetCandidates ?? "auto"} type="number" min="1" placeholder="Auto" defaultValue={selector.targetCandidates ?? ""} disabled={closed || busy} />{!closed && <button disabled={busy}>Appliquer</button>}</form>
         </td></tr>;
       })}</tbody></table></div>
     </section>
     <section className={styles.panel}><div className={styles.header}><h2>Suivi par candidature</h2><Link href={`/events/${eventId}/candidatures`}>Décisions finales</Link></div>
-      <div className={styles.scroll}><table><thead><tr><th>Candidat</th><th>RH</th><th>Technique</th><th>Total</th><th>Affectations RH / Technique</th><th>Source CSV</th></tr></thead><tbody>{data.coverage.map((candidate) => <tr key={candidate.id}>
+      <div className={styles.scroll}><table><thead><tr><th>Candidat</th><th>RH</th><th>Technique</th><th>Total</th><th>Évaluées + réservées RH / Technique</th><th>Source CSV</th></tr></thead><tbody>{data.coverage.map((candidate) => <tr key={candidate.id}>
         <td><Link href={`/events/${eventId}/candidatures/${candidate.id}`}>{candidate.name || `#${candidate.id}`}</Link></td><td>{candidate.rhCompleted}/{candidate.rhRequired}</td><td>{candidate.techniqueCompleted}/{candidate.techniqueRequired}</td><td>{candidate.rhCompleted + candidate.techniqueCompleted}/{candidate.rhRequired + candidate.techniqueRequired}</td><td className={candidate.rhAssigned < candidate.rhRequired || candidate.techniqueAssigned < candidate.techniqueRequired ? styles.short : undefined}>{candidate.rhAssigned} / {candidate.techniqueAssigned}</td><td>{candidate.source ? `${candidate.source.filename} · Enregistrement ${candidate.source.row} (en-tête = 1)` : "Import historique — correspondance source inconnue"}</td>
       </tr>)}</tbody></table></div>
     </section>

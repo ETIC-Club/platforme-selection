@@ -5,7 +5,7 @@ import { Modal, modalStyles as modal } from "@/components/Modal";
 import { useEffect, useState } from "react";
 
 type User = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   joined: string;
@@ -16,7 +16,7 @@ type User = {
 };
 
 type Event = {
-  id: number;
+  id: string;
   name: string;
 };
 

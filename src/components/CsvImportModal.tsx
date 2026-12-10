@@ -17,7 +17,7 @@ import styles from "../app/selectors/selectors.module.css";
 // ────────────────────────────────────────────────────────────────
 
 interface CsvImportModalProps {
-  eventId: number;
+  eventId: string;
   userRole: string;
   onClose: () => void;
   onImportComplete: () => void;

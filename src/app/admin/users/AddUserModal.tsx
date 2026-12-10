@@ -11,7 +11,7 @@ type AddUserModalProps = {
 };
 
 type Event = {
-  id: number;
+  id: string;
   name: string;
 };
 

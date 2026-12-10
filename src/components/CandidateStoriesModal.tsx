@@ -9,7 +9,7 @@ interface CandidateStoriesModalProps {
   candidate: CandidateDetail;
   onClose: () => void;
   onEvaluate: (
-    candidateId: number,
+    candidateId: string,
     data: {
       decision: "accepter" | "rejeter" | "en_attente";
       comment: string;

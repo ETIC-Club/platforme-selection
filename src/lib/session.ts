@@ -1,7 +1,8 @@
+import { isUuid } from "@/lib/uuid";
 import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "session";
 export type SessionPayload = {
-  userId: number;
+  userId: string;
   email: string;
   isSuperAdmin: boolean;
 };
@@ -26,13 +27,12 @@ export async function verifySession(
       algorithms: ["HS256"],
     });
     if (
-      !Number.isSafeInteger(payload.userId) ||
-      Number(payload.userId) <= 0 ||
+      !isUuid(payload.userId) ||
       typeof payload.email !== "string"
     )
       return null;
     return {
-      userId: Number(payload.userId),
+      userId: payload.userId,
       email: payload.email,
       isSuperAdmin: payload.isSuperAdmin === true,
     };

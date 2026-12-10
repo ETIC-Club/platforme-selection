@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -36,8 +37,8 @@ export async function getActor(request?: Request): Promise<Actor> {
         ?.slice(name.length + 1)
     : (await cookies()).get(name)?.value;
   if (isDevAuthEnabled()) {
-    const id = Number(await cookieValue(DEV_ACTOR_COOKIE));
-    if (Number.isSafeInteger(id) && id > 0) {
+    const id = await cookieValue(DEV_ACTOR_COOKIE);
+    if (isUuid(id)) {
       const selected = await prisma.user.findUnique({
         where: { id }, include: { eventSelectors: true },
       });
@@ -74,8 +75,8 @@ export function requireAdmin(actor: Actor) {
     throw new HttpError(403, "Accès administrateur requis.");
 }
 
-export function requireEventAccess(actor: Actor, eventId: number) {
-  if (!Number.isSafeInteger(eventId) || eventId <= 0)
+export function requireEventAccess(actor: Actor, eventId: string) {
+  if (!isUuid(eventId))
     throw new HttpError(400, "Identifiant invalide.");
   if (
     !actor.isSuperAdmin &&
@@ -90,7 +91,10 @@ export function candidateScope(actor: Actor): Prisma.CandidateWhereInput {
     ? {}
     : {
         assignments: {
-          some: { eventSelector: { userId: actor.id, isActive: true } },
+          some: { eventSelector: { userId: actor.id, isActive: true }, OR: [
+            { evaluation: { is: { decision: { not: null } } } },
+            { leaseExpiresAt: { gt: new Date() } },
+          ] },
         },
       };
 }
@@ -98,20 +102,20 @@ export function candidateScope(actor: Actor): Prisma.CandidateWhereInput {
 // Serialize all changes to an event, including import row allocation and closure.
 export async function lockEvent(
   tx: Prisma.TransactionClient,
-  eventId: number,
+  eventId: string,
   open = true,
 ) {
   const rows = await tx.$queryRaw<
-    Array<{ id: number; status: string }>
-  >`SELECT id, status::text FROM events WHERE id = ${eventId} FOR UPDATE`;
+    Array<{ id: string; status: string; archived_at: Date | null }>
+  >`SELECT id, status::text, archived_at FROM events WHERE id = ${eventId} FOR UPDATE`;
   if (!rows[0]) throw new HttpError(404, "Événement introuvable.");
-  if (open && rows[0].status !== "en_cours")
+  if (open && (rows[0].status !== "en_cours" || rows[0].archived_at))
     throw new HttpError(409, "Cet événement est clôturé.");
 }
 
 export async function visibleFields(
   actor: Actor,
-  eventId: number,
+  eventId: string,
 ): Promise<Set<string> | null> {
   if (actor.isSuperAdmin) return null;
   const types = actor.eventSelectors
@@ -207,12 +211,13 @@ export function withApiAuth<Args extends unknown[]>(
         path === "/api/history" ||
         path.startsWith("/api/selectors") ||
         (writing &&
-          !["/api/evaluations", "/api/event-comments"].includes(path)) ||
+          !["/api/evaluations", "/api/event-comments"].includes(path) &&
+          !/^\/api\/events\/[0-9a-f-]+\/queue$/.test(path)) ||
         /\/selectors(?:\/|$)/.test(path)
       )
         requireAdmin(actor);
       const match = path.match(/^\/api\/events\/([^/]+)(?:\/|$)/);
-      if (match) requireEventAccess(actor, Number(match[1]));
+      if (match) requireEventAccess(actor, match[1]);
       return await actors.run(actor, () => handler(...args));
     } catch (error) {
       return apiError(error);

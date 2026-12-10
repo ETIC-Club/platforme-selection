@@ -10,7 +10,7 @@ export default async function EventLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const id = Number((await params).id);
+  const id = (await params).id;
   // Same rule as the APIs: the name is only read for someone allowed to see the event.
   try {
     requireEventAccess(await getActor(), id);

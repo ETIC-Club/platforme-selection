@@ -1,3 +1,4 @@
+import { testId } from "./fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -11,7 +12,7 @@ vi.mock("@/components/DashboardLayout", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => "/events/1/candidatures",
+  usePathname: () => "/events/00000000-0000-4000-8000-000000000001/candidatures",
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/CustomDropdown", () => ({
@@ -44,8 +45,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const candidate = {
-  id: 1,
-  eventId: 1,
+  id: testId(1),
+  eventId: testId(1),
   fullName: "Test Candidate",
   nom: "Candidate",
   prenom: "Test",
@@ -70,7 +71,7 @@ const candidate = {
 };
 describe("candidate UI regressions", () => {
   it("renders canonical imported skills, links, education and project objects", () => {
-    render(<CandidateProfile candidate={candidate} eventId={1} />);
+    render(<CandidateProfile candidate={candidate} eventId={testId(1)} />);
     expect(screen.getByText("ESI")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /compétences/i }));
     expect(screen.getByText("React")).toBeTruthy();
@@ -97,11 +98,11 @@ describe("candidate UI regressions", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(
       <CandidateList
-        eventId={1}
+        eventId={testId(1)}
         status="none"
         initialItems={[
           {
-            id: 41,
+            id: testId(41),
             fullName: "Unchanged Candidate",
             email: null,
             extraLine: null,
@@ -129,7 +130,7 @@ describe("candidate UI regressions", () => {
 
 it("keeps the final user's action menu outside the clipped table and supports Escape", async () => {
   const { default: UsersPage } = await import("@/app/users/page");
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ id: 101, name: "UI Audit Person", email: "audit@example.test", role: "Sélecteur RH", roleType: "selector_rh", events: 2, candidates: 7 }]))));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ id: testId(101), name: "UI Audit Person", email: "audit@example.test", role: "Sélecteur RH", roleType: "selector_rh", events: 2, candidates: 7 }]))));
   const view = render(<UsersPage />);
   const triggers = await screen.findAllByRole("button", { name: "Actions pour UI Audit Person" });
   fireEvent.click(triggers[0]);

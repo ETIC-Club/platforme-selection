@@ -16,7 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import styles from "./BottomNav.module.css";
 
 interface BottomNavProps {
-  eventId?: number | null;
+  eventId?: string | null;
 }
 
 export function BottomNav({ eventId }: BottomNavProps) {
@@ -25,8 +25,8 @@ export function BottomNav({ eventId }: BottomNavProps) {
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
   // Derive if we are inside an event
-  const match = pathname.match(/\/events\/(\d+)/);
-  const currentEventId = eventId || (match ? parseInt(match[1], 10) : null);
+  const match = pathname.match(/\/events\/([^/]+)/);
+  const currentEventId = eventId || (match ? match[1] : null);
   const isInsideEvent = Boolean(currentEventId || pathname.startsWith("/events/"));
 
   // Navigation items when outside an event (mirrors Sidebar.tsx)

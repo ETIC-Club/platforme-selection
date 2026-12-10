@@ -1,8 +1,9 @@
 import { prisma } from "./prisma";
 import { HttpError } from "./auth";
+import { eventCoverage } from "./assignments";
 import { CANDIDATE_FIELDS, DEFAULT_FIELDS, DENY_ALL } from "./field-policy";
 
-export async function eventManagement(eventId: number) {
+export async function eventManagement(eventId: string) {
   const event = await prisma.event.findUnique({ where: { id: eventId }, include: {
     fieldVisibility: true,
     selectors: { where: { isActive: true, user: { isActive: true, isSuperAdmin: false } }, include: { user: { select: { id: true, fullName: true, email: true } } } },
@@ -15,7 +16,7 @@ export async function eventManagement(eventId: number) {
   let rhCompleted = 0, techCompleted = 0;
   const coverage = event.candidates.map((candidate) => {
     Object.keys((candidate.extraData ?? {}) as object).forEach((key) => fields.add(key));
-    const active = candidate.assignments.filter((a) => a.eventSelector.isActive && a.eventSelector.user.isActive && !a.eventSelector.user.isSuperAdmin);
+    const active = candidate.assignments.filter((a) => a.evaluation?.decision || (a.leaseExpiresAt && a.leaseExpiresAt > new Date() && a.eventSelector.isActive && a.eventSelector.user.isActive && !a.eventSelector.user.isSuperAdmin));
     const rh = active.filter((a) => a.eventSelector.selectorType === "RH");
     const tech = active.filter((a) => a.eventSelector.selectorType === "Technique");
     const rhDone = Math.min(event.nbEvalRh, rh.filter((a) => a.evaluation?.decision).length);
@@ -31,6 +32,8 @@ export async function eventManagement(eventId: number) {
       rhRequired: event.nbEvalRh, techniqueRequired: event.nbEvalTechnique,
       source: candidate.importBatch ? { filename: candidate.importBatch.filename, row: candidate.sourceRowNumber, batch: candidate.importId } : null };
   });
+  const potential = await prisma.$transaction((tx) => eventCoverage(tx, eventId));
+  missingRh = potential.missingRh; missingTechnique = potential.missingTechnique;
   const permissions = Object.fromEntries((["RH", "Technique"] as const).map((type) => {
     const rows = event.fieldVisibility.filter((row) => row.selectorType === type);
     return [type, rows.length ? rows.map((row) => row.fieldName).filter((field) => field !== DENY_ALL) : DEFAULT_FIELDS[type]];
@@ -44,7 +47,7 @@ export async function eventManagement(eventId: number) {
       rhRequired: coverage.length * event.nbEvalRh, techRequired: coverage.length * event.nbEvalTechnique },
     coverage, selectors: event.selectors.map((selector) => {
       const assignments = event.candidates.flatMap((candidate) => candidate.assignments).filter((assignment) => assignment.eventSelectorId === selector.id);
-      return { ...selector, assignedCount: assignments.length, reviewedCount: assignments.filter((assignment) => assignment.evaluation?.decision).length };
+      return { ...selector, assignedCount: assignments.filter((a) => a.evaluation?.decision || a.leaseExpiresAt && a.leaseExpiresAt > new Date()).length, reviewedCount: assignments.filter((assignment) => assignment.evaluation?.decision).length };
     }), exports: event.exports,
   };
 }

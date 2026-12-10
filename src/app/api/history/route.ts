@@ -43,7 +43,7 @@ export const GET = withApiAuth(async (request: NextRequest) => {
   });
   const eventIds = events.map((event) => event.id);
   const evaluations = eventIds.length
-    ? await prisma.$queryRaw<Array<{ eventId: number; count: number }>>`
+    ? await prisma.$queryRaw<Array<{ eventId: string; count: number }>>`
     SELECT c.event_id AS "eventId", COUNT(*)::int AS count
     FROM evaluations e JOIN assignments a ON a.id = e.assignment_id JOIN candidates c ON c.id = a.candidate_id
     WHERE c.event_id IN (${Prisma.join(eventIds)}) GROUP BY c.event_id

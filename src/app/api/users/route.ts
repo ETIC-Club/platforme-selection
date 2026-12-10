@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { deactivateUser } from "@/lib/users";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma, SelectorType } from "@prisma/client";
@@ -26,10 +27,10 @@ function normalizeEmail(value: unknown): string {
 }
 async function assignEvent(
   tx: Prisma.TransactionClient,
-  userId: number,
+  userId: string,
   type: SelectorType | null,
   event: unknown,
-  actorId: number,
+  actorId: string,
 ) {
   if (!type || typeof event !== "string" || !event.trim()) return;
   const events = await tx.event.findMany({
@@ -161,8 +162,8 @@ export const POST = withApiAuth(async (request: NextRequest) => {
 export const PATCH = withApiAuth(async (request: NextRequest) => {
   const body = await request.json();
   const actor = await getActor();
-  const id = Number(body.id);
-  if (!Number.isSafeInteger(id) || id <= 0)
+  const id = body.id;
+  if (!isUuid(id))
     throw new HttpError(400, "Identifiant invalide.");
   const updates: Prisma.UserUpdateInput = {};
   if (body.name !== undefined) {
@@ -225,5 +226,5 @@ export const PATCH = withApiAuth(async (request: NextRequest) => {
 });
 
 export const DELETE = withApiAuth(async (request: NextRequest) =>
-  deactivateUser(Number(request.nextUrl.searchParams.get("id"))),
+  deactivateUser(request.nextUrl.searchParams.get("id") ?? ""),
 );

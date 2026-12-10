@@ -9,7 +9,7 @@ import { CardsSkeleton, ListSkeleton } from "@/components/Skeleton";
 import styles from "../admin/history/history.module.css";
 
 type HistoryEvent = {
-  id: number;
+  id: string;
   title: string;
   subtitle: string;
   date: string;
@@ -23,13 +23,13 @@ type HistoryEvent = {
 };
 
 type EventComment = {
-  id: number;
-  eventId: number;
-  userId: number | null;
+  id: string;
+  eventId: string;
+  userId: string | null;
   comment: string;
   createdAt: string;
   user: {
-    id: number;
+    id: string;
     fullName: string | null;
     email: string;
   } | null;
@@ -326,7 +326,7 @@ function HistoryContent({ searchQuery }: { searchQuery: string }) {
           comment: trimmedComment,
           userEmail: user?.email,
           userId:
-            user?.id && !isNaN(Number(user.id)) ? Number(user.id) : undefined,
+            user?.id,
         }),
       });
 

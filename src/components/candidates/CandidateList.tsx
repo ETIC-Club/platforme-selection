@@ -49,10 +49,10 @@ function getInitials(name: string) {
 }
 
 interface Props {
-  eventId: number;
+  eventId: string;
   status: CandidateStatusFilter;
   initialItems: CandidateListItem[];
-  initialNextCursor: number | null;
+  initialNextCursor: string | null;
   initialTotal: number;
   showDecisionControl?: boolean;
   showStatusSwitch?: boolean;
@@ -169,7 +169,7 @@ function CandidateListContent({
   }
 
   async function handleDecisionChange(
-    candidateId: number,
+    candidateId: string,
     value: "accepted" | "refused" | "pending" | "none",
   ) {
     if (busy.current) return;

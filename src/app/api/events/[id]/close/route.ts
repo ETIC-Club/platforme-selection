@@ -8,7 +8,7 @@ export const POST = withApiAuth(
     request: NextRequest,
     context: RouteContext<"/api/events/[id]/close">,
   ) => {
-    const eventId = Number((await context.params).id);
+    const eventId = (await context.params).id;
     const actor = await getActor();
     const result = await prisma.$transaction(
       async (tx) => {
@@ -25,7 +25,7 @@ export const POST = withApiAuth(
               });
         const candidates = await tx.candidate.findMany({
           where: { eventId, finalStatus: "accepte" },
-          orderBy: { id: "asc" },
+          orderBy: [{ csvRowNumber: "asc" }, { id: "asc" }],
           include: {
             assignments: {
               include: {

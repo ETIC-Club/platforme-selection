@@ -1,9 +1,10 @@
+import { testId } from "./fixtures";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
-  actor: { id: 7, isSuperAdmin: false },
+  actor: { id: "00000000-0000-4000-8000-000000000007", isSuperAdmin: false },
   tx: {
     candidate: { findUnique: vi.fn() },
-    assignment: { findFirst: vi.fn() },
+    assignment: { findFirst: vi.fn(), update: vi.fn() },
     evaluation: { upsert: vi.fn() },
     evaluationHistory: { create: vi.fn() },
     log: { create: vi.fn() },
@@ -35,30 +36,30 @@ describe("persisted candidate evaluations", () => {
     vi.clearAllMocks();
     mocks.actor.isSuperAdmin = false;
     mocks.tx.candidate.findUnique.mockResolvedValue({
-      id: 42,
-      eventId: 3,
+      id: testId(42),
+      eventId: testId(3),
       finalStatus: null,
     });
     mocks.tx.assignment.findFirst.mockResolvedValue({
-      id: 9,
-      evaluation: { id: 2, decision: "rejeter", comment: "old" },
+      id: testId(9),
+      evaluation: { id: testId(2), decision: "rejeter", comment: "old" },
     });
     mocks.tx.evaluation.upsert.mockResolvedValue({
-      id: 2,
+      id: testId(2),
       decision: "accepter",
     });
   });
   it("persists evaluation and history under the event lock without changing final status", async () => {
     const result = await submitCandidateEvaluation({
-      candidateId: 42,
+      candidateId: testId(42),
       decision: "accepter",
       comment: "saved",
     });
     expect(result.success).toBe(true);
-    expect(mocks.lock).toHaveBeenCalledWith(mocks.tx, 3);
+    expect(mocks.lock).toHaveBeenCalledWith(mocks.tx, testId(3));
     expect(mocks.tx.evaluation.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { assignmentId: 9 },
+        where: { assignmentId: testId(9) },
         update: expect.objectContaining({
           decision: "accepter",
           comment: "saved",
@@ -69,7 +70,7 @@ describe("persisted candidate evaluations", () => {
       data: expect.objectContaining({
         previousDecision: "rejeter",
         newDecision: "accepter",
-        modifiedBy: 7,
+        modifiedBy: testId(7),
       }),
     });
     expect(mocks.tx.log.create).toHaveBeenCalled();
@@ -78,7 +79,7 @@ describe("persisted candidate evaluations", () => {
     mocks.tx.assignment.findFirst.mockResolvedValue(null);
     await expect(
       submitCandidateEvaluation({
-        candidateId: 42,
+        candidateId: testId(42),
         decision: "accepter",
         comment: "",
       }),
@@ -91,7 +92,7 @@ describe("persisted candidate evaluations", () => {
     );
     await expect(
       submitCandidateEvaluation({
-        candidateId: 42,
+        candidateId: testId(42),
         decision: "accepter",
         comment: "",
       }),
@@ -102,7 +103,7 @@ describe("persisted candidate evaluations", () => {
     mocks.actor.isSuperAdmin = true;
     await expect(
       submitCandidateEvaluation({
-        candidateId: 42,
+        candidateId: testId(42),
         decision: "accepter",
         comment: "",
       }),

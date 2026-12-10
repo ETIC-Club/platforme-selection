@@ -146,11 +146,11 @@ function CreateEvent() {
 
 function GetEvent() {
   const { result, loading, call } = useApi();
-  const [id, setId] = useState("1");
+  const [id, setId] = useState("");
   return (
     <Section title="GET /api/events/[id]" subtitle="Fetch a single event">
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={id} onChange={(e) => setId(e.target.value)} style={inputStyle} />
       </label>
       <button
@@ -167,7 +167,7 @@ function GetEvent() {
 
 function PatchEvent() {
   const { result, loading, call } = useApi();
-  const [id, setId] = useState("1");
+  const [id, setId] = useState("");
   const [rawBody, setRawBody] = useState('{ "name": "Updated Name" }');
 
   const submit = () => {
@@ -187,7 +187,7 @@ function PatchEvent() {
       subtitle='Update event. Send {"status":"termine"} to close.'
     >
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={id} onChange={(e) => setId(e.target.value)} style={inputStyle} />
       </label>
       <label style={labelStyle}>
@@ -209,11 +209,11 @@ function PatchEvent() {
 
 function DeleteEvent() {
   const { result, loading, call } = useApi();
-  const [id, setId] = useState("1");
+  const [id, setId] = useState("");
   return (
     <Section title="DELETE /api/events/[id]" subtitle="Delete an event">
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={id} onChange={(e) => setId(e.target.value)} style={inputStyle} />
       </label>
       <button
@@ -230,14 +230,14 @@ function DeleteEvent() {
 
 function ListSelectors() {
   const { result, loading, call } = useApi();
-  const [eventId, setEventId] = useState("1");
+  const [eventId, setEventId] = useState("");
   return (
     <Section
       title="GET /api/events/[id]/selectors"
       subtitle="List selectors for an event"
     >
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={eventId} onChange={(e) => setEventId(e.target.value)} style={inputStyle} />
       </label>
       <button
@@ -254,7 +254,7 @@ function ListSelectors() {
 
 function CreateSelector() {
   const { result, loading, call } = useApi();
-  const [eventId, setEventId] = useState("1");
+  const [eventId, setEventId] = useState("");
   const [email, setEmail] = useState("");
   const [type, setType] = useState<"RH" | "Technique">("RH");
 
@@ -264,7 +264,7 @@ function CreateSelector() {
       subtitle="Add a selector (user by email)"
     >
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={eventId} onChange={(e) => setEventId(e.target.value)} style={inputStyle} />
       </label>
       <label style={labelStyle}>
@@ -301,8 +301,8 @@ function CreateSelector() {
 
 function PatchSelector() {
   const { result, loading, call } = useApi();
-  const [eventId, setEventId] = useState("1");
-  const [selectorId, setSelectorId] = useState("1");
+  const [eventId, setEventId] = useState("");
+  const [selectorId, setSelectorId] = useState("");
   const [rawBody, setRawBody] = useState('{ "selectorType": "Technique" }');
 
   const submit = () => {
@@ -322,11 +322,11 @@ function PatchSelector() {
       subtitle="Update a selector"
     >
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={eventId} onChange={(e) => setEventId(e.target.value)} style={inputStyle} />
       </label>
       <label style={labelStyle}>
-        Selector ID
+        Selector UUID
         <input
           value={selectorId}
           onChange={(e) => setSelectorId(e.target.value)}
@@ -352,8 +352,8 @@ function PatchSelector() {
 
 function DeleteSelector() {
   const { result, loading, call } = useApi();
-  const [eventId, setEventId] = useState("1");
-  const [selectorId, setSelectorId] = useState("1");
+  const [eventId, setEventId] = useState("");
+  const [selectorId, setSelectorId] = useState("");
 
   return (
     <Section
@@ -361,11 +361,11 @@ function DeleteSelector() {
       subtitle="Deactivate a selector (soft-delete → isActive=false)"
     >
       <label style={labelStyle}>
-        Event ID
+        Event UUID
         <input value={eventId} onChange={(e) => setEventId(e.target.value)} style={inputStyle} />
       </label>
       <label style={labelStyle}>
-        Selector ID
+        Selector UUID
         <input
           value={selectorId}
           onChange={(e) => setSelectorId(e.target.value)}

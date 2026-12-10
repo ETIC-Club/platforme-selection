@@ -1,9 +1,11 @@
+import { testId } from "./fixtures";
 import { describe, expect, it } from "vitest";
 import { planAssignments, type PlanInput, type PlanSelector, type Track } from "@/lib/assignment-plan";
 
-const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
-const selector = (id: number, type: Track, capacity: number | null = null, held: number[] = [], locked = false): PlanSelector => ({
-  id, type, capacity, assignments: held.map((candidateId) => ({ id: id * 1000 + candidateId, candidateId, locked })),
+const ids = (n: number) => Array.from({ length: n }, (_, i) => testId(i + 1));
+const selector = (inputId: number | string, type: Track, capacity: number | null = null, held: Array<number | string> = [], locked = false): PlanSelector => ({
+  id: typeof inputId === "number" ? testId(inputId) : inputId, type, capacity,
+  assignments: held.map((candidateId, index) => ({ id: testId(1000 + Number.parseInt(String(inputId).slice(-8), 16) * 1000 + index), candidateId: typeof candidateId === "number" ? testId(candidateId) : candidateId, locked })),
 });
 
 // Applies a plan so that its result can be inspected (and planned again).
@@ -15,12 +17,12 @@ function apply(input: PlanInput) {
     ...s,
     assignments: [
       ...s.assignments.filter((a) => !removed.has(a.id)),
-      ...plan.create.filter((c) => c.selectorId === s.id).map((c) => ({ id: nextId++, candidateId: c.candidateId, locked: false })),
+      ...plan.create.filter((c) => c.selectorId === s.id).map((c) => ({ id: testId(nextId++), candidateId: c.candidateId, locked: false })),
     ],
   }));
   return { plan, selectors };
 }
-const holders = (selectors: PlanSelector[], type: Track, candidateId: number) =>
+const holders = (selectors: PlanSelector[], type: Track, candidateId: string) =>
   selectors.filter((s) => s.type === type && s.assignments.some((a) => a.candidateId === candidateId)).length;
 
 describe("assignment planner", () => {
@@ -71,7 +73,7 @@ describe("assignment planner", () => {
 
   it("reshuffles pending work when earlier choices block the last places", () => {
     // Selector 2 (1 place) holds candidate 1; candidate 2 can only be completed if that moves.
-    const { plan } = apply({ candidateIds: [1, 2], required: { RH: 2, Technique: 0 }, rebalance: true,
+    const { plan } = apply({ candidateIds: ids(2), required: { RH: 2, Technique: 0 }, rebalance: true,
       selectors: [selector(1, "RH", 2, [1]), selector(2, "RH", 1, [1]), selector(3, "RH", 1)] });
     expect(plan.coverage.missingRh).toBe(0);
   });

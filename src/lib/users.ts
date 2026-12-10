@@ -1,9 +1,10 @@
+import { isUuid } from "@/lib/uuid";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { getActor, HttpError, lockEvent } from "./auth";
-export async function deactivateUser(id: number) {
+export async function deactivateUser(id: string) {
   const actor = await getActor();
-  if (!Number.isSafeInteger(id) || id <= 0)
+  if (!isUuid(id))
     throw new HttpError(400, "Identifiant invalide.");
   if (id === actor.id)
     throw new HttpError(

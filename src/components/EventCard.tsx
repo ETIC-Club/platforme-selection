@@ -6,7 +6,7 @@ import { ClockIcon, ArrowRightIcon } from "./Icons";
 import styles from "./dashboard.module.css";
 
 export interface EventItem {
-  id: number;
+  id: string;
   name: string;
   category: string;
   dateSubtitle: string;
