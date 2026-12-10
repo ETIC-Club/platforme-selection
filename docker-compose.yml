@@ -20,8 +20,6 @@ services:
   app:
     build:
       context: .
-      args:
-        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -29,7 +27,11 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/platforme_selection?schema=public
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set (32+ characters)}
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      # Public address of the app, e.g. https://selection.etic-club.com.
+      # Google redirects to ${APP_URL}/api/auth/google/callback.
+      APP_URL: ${APP_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${GOOGLE_SERVICE_ACCOUNT_JSON:-}
     expose:
       - "3000"

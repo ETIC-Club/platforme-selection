@@ -90,9 +90,17 @@
 
 .googleWrapper {
   position: relative;
+  display: block;
   width: 400px;
   height: 48px;
   margin-top: 10px;
+  text-decoration: none;
+  border-radius: 14px;
+}
+
+.googleWrapper:focus-visible {
+  outline: 3px solid #0bb29e;
+  outline-offset: 3px;
 }
 
 .customGoogleButton {

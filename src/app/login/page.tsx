@@ -1,122 +1,23 @@
-"use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import styles from "./login.module.css";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const buttonRef = useRef<HTMLDivElement>(null);
-  const [isLoading, setIsLoading] = useState(false);
+// Reasons the Google callback can send the user back here (?error=...).
+const ERRORS: Record<string, string> = {
+  config: "Connexion indisponible. Contactez un administrateur.",
+  cancelled: "Connexion Google annulée.",
+  state: "La session de connexion a expiré. Veuillez réessayer.",
+  failed: "Échec de la connexion avec Google. Veuillez réessayer.",
+  unauthorized: "Compte non autorisé. Contactez un administrateur.",
+  conflict: "Ce compte Google est déjà lié à un autre compte utilisateur.",
+};
 
-  const handleCredentialResponse = useCallback(
-    async (response: { credential: string }) => {
-      setIsLoading(true);
-      try {
-        const res = await fetch("/api/auth/google", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            credential: response.credential,
-          }),
-        });
-
-        if (res.ok) {
-          // Hard navigation ensures HttpOnly session cookie is committed and sent in headers
-          router.push("/events");
-          router.refresh();
-        } else {
-          setIsLoading(false);
-          const data = await res.json().catch(() => null);
-          alert(data?.error || "Échec de la connexion");
-        }
-      } catch (err) {
-        setIsLoading(false);
-        console.error("Login request error:", err);
-        alert("Erreur de connexion au serveur");
-      }
-    },
-    [router],
-  );
-
-  const isInitializedRef = useRef(false);
-  const handleCredentialResponseRef = useRef(handleCredentialResponse);
-  useEffect(() => {
-    handleCredentialResponseRef.current = handleCredentialResponse;
-  }, [handleCredentialResponse]);
-
-  const handleWrapperClick = () => {
-    if (isLoading) return;
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt?.();
-    }
-  };
-
-  useEffect(() => {
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-
-    if (!clientId) {
-      console.warn(
-        "NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set in .env. Google login requires this key.",
-      );
-      return;
-    }
-
-    const renderGoogleButton = () => {
-      if (!buttonRef.current || !window.google?.accounts?.id) return;
-
-      // Ensure google.accounts.id.initialize is called strictly once
-      if (!isInitializedRef.current) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response: { credential: string }) => {
-            handleCredentialResponseRef.current(response);
-          },
-        });
-        isInitializedRef.current = true;
-      }
-
-      // Clear any duplicate child nodes/iframes before rendering
-      buttonRef.current.innerHTML = "";
-
-      window.google.accounts.id.renderButton(buttonRef.current, {
-        theme: "outline",
-        size: "large",
-        text: "continue_with",
-        shape: "rectangular",
-        width: 400,
-        logo_alignment: "left",
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      renderGoogleButton();
-      return;
-    }
-
-    const SCRIPT_ID = "google-gsi-client-script";
-    let script = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
-
-    if (!script) {
-      script = document.createElement("script");
-      script.id = SCRIPT_ID;
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.onload = renderGoogleButton;
-      document.body.appendChild(script);
-    } else {
-      script.addEventListener("load", renderGoogleButton);
-    }
-
-    return () => {
-      if (script) {
-        script.removeEventListener("load", renderGoogleButton);
-      }
-    };
-  }, []);
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const message = error ? (ERRORS[error] ?? ERRORS.failed) : null;
 
   return (
     <main className={styles.page}>
@@ -191,32 +92,23 @@ export default function LoginPage() {
           </span>
         </h1>
 
-        {/* Google Sign-In Button */}
-        <div className={`${styles.googleWrapper} ${!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? styles.unavailable : ""}`} onClick={handleWrapperClick} aria-disabled={!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
-          <div className={styles.customGoogleButton}>
+        {/* Full-page navigation: the server redirects to Google and back. */}
+        <a href="/api/auth/google" className={styles.googleWrapper}>
+          <span className={styles.customGoogleButton}>
             <Image
               src="/google-icon.svg"
-              alt="Google"
+              alt=""
               width={24}
               height={24}
               className={styles.googleIcon}
             />
             <span>Continuer avec Google</span>
-          </div>
+          </span>
+        </a>
 
-          <div ref={buttonRef} className={styles.realGoogleButton} />
-
-          {isLoading && (
-            <div className={styles.loadingOverlay}>
-              <div className={styles.spinner} />
-              <span>Connexion en cours...</span>
-            </div>
-          )}
-        </div>
-
-        {!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
-          <p role="status" className={styles.loginStatus}>
-            Connexion indisponible. Contactez un administrateur.
+        {message && (
+          <p role="alert" className={styles.loginStatus}>
+            {message}
           </p>
         )}
 

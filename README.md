@@ -16,7 +16,8 @@ Set these values in `.env`:
 
 - `DATABASE_URL`: the local database URL shown in `.env.example`.
 - `SESSION_SECRET`: a random secret of at least 32 characters, for example generated with `openssl rand -hex 32`.
-- `NEXT_PUBLIC_GOOGLE_CLIENT_ID`: your Google OAuth web client ID. Configure `http://localhost:3000` as an authorized JavaScript origin in that client.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: your Google OAuth web client. Sign-in uses the redirect (authorization code) flow, so add `${APP_URL}/api/auth/google/callback` — locally `http://localhost:3000/api/auth/google/callback` — as an authorized redirect URI in that client.
+- `APP_URL`: the public address of the app without a trailing slash (`http://localhost:3000` locally, your HTTPS domain in production). It builds the redirect URI, which must match the one registered at Google exactly.
 
 ```bash
 npm run prisma:generate
@@ -25,7 +26,7 @@ npm run db:seed:v2
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Sign in with a Google account whose email is registered in the users table. The v2 seed prints its administrator email addresses; adjust those addresses in `prisma/seed_v2.ts` for your local accounts before seeding a new database. There is no public HTTP seed endpoint. Without a Google client ID, Google sign-in is unavailable.
+Open [localhost:3000](http://localhost:3000). Sign in with a Google account whose email is registered in the users table. The v2 seed prints its administrator email addresses; adjust those addresses in `prisma/seed_v2.ts` for your local accounts before seeding a new database. There is no public HTTP seed endpoint. Without a Google client ID and secret, Google sign-in is unavailable.
 
 For local development without Google, set `DEV_AUTH_BYPASS="true"` and `DEV_AUTH_EMAIL="admin@etic-club.net"` in `.env`, then restart `npm run dev` and open `/`. This uses that existing active user's database permissions when no valid session exists. The role dropdown switches to an existing active seeded admin, RH or technical selector account; an HttpOnly development cookie keeps that identity after reloads and applies its database permissions to APIs as well. The dropdown is disabled outside this development mode. Set the flag to `false` to restore sign-in. The bypass is ignored outside `NODE_ENV=development`, including `npm run build` and `npm start`; signing out cannot disable a configured development bypass.
 

@@ -10,9 +10,6 @@ FROM base AS build
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Inlined into the client bundle at build time, so it must be a build argument.
-ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
-ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 # Importing the Prisma client requires a URL; no connection is opened during the build.
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate \
   && DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run build
