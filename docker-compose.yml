@@ -1,14 +1,14 @@
+# Deployment stack. No host ports are published: the app reaches Postgres on the
+# internal network, and the reverse proxy (Dokploy domain) routes to app:3000.
+# Local host ports live in docker-compose.override.yml.
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: platforme_selection_db
     restart: always
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: platforme_selection
-    ports:
-      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,6 @@ services:
       context: .
       args:
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-    container_name: platforme_selection_app
     restart: unless-stopped
     depends_on:
       postgres:
@@ -32,8 +31,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set (32+ characters)}
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${GOOGLE_SERVICE_ACCOUNT_JSON:-}
-    ports:
-      - "127.0.0.1:3000:3000"
+    expose:
+      - "3000"
 
 volumes:
   postgres_data:

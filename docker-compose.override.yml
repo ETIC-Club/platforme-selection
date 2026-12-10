@@ -1,0 +1,10 @@
+# Local development only: merged automatically by `docker compose up`.
+# Deployments that pass `-f docker-compose.yml` (Dokploy) ignore this file.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"
