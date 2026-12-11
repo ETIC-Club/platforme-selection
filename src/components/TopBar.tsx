@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -9,16 +8,12 @@ import {
 } from "./Icons";
 import { ASSETS } from "@/lib/theme";
 import styles from "./dashboard.module.css";
-import { useAuth } from "@/context/AuthContext";
-import { useRouter } from "next/navigation";
 
 export type RolePreview =
   "SUPER_ADMIN" | "SELECTOR_RH" | "SELECTOR_TECHNIQUE" | "STANDARD_USER";
 
 interface TopBarProps {
   hideSearch?: boolean;
-  currentRole: RolePreview;
-  onRoleChange?: (role: RolePreview) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   userName?: string;
@@ -27,7 +22,6 @@ interface TopBarProps {
 }
 
 export function TopBar({
-  currentRole,
   hideSearch = false,
   searchQuery,
   onSearchChange,
@@ -35,31 +29,6 @@ export function TopBar({
   userEmail = "etic@esi.dz",
   eventContext,
 }: TopBarProps) {
-  const { canSwitchRole, refreshUser } = useAuth();
-  const router = useRouter();
-  const [switching, setSwitching] = React.useState(false);
-  const [roleError, setRoleError] = React.useState("");
-  const switchRole = async (role: string) => {
-    setSwitching(true);
-    setRoleError("");
-    try {
-      const response = await fetch("/api/auth/dev-role", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
-      });
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Changement de rôle impossible.");
-      }
-      await refreshUser();
-      router.push("/");
-      router.refresh();
-    } catch (error) {
-      setRoleError(error instanceof Error ? error.message : "Changement de rôle impossible.");
-    } finally {
-      setSwitching(false);
-    }
-  };
   const getInitials = (name: string) => {
     return name
       .split(" ")
@@ -86,27 +55,6 @@ export function TopBar({
         </div>}
 
         <div className={styles.topbarActions}>
-          <div className={styles.roleSelector}>
-            <label
-              htmlFor="role-select"
-              style={{ fontSize: "11px", color: "#6B7280" }}
-            >
-              Rôle:
-            </label>
-            <select
-              id="role-select"
-              value={currentRole}
-              disabled={!canSwitchRole || switching}
-              onChange={(e) => void switchRole(e.target.value)}
-              className={styles.roleSelectDropdown}
-            >
-              <option value="SUPER_ADMIN">Admin</option>
-              <option value="SELECTOR_TECHNIQUE">Sélecteur Dev</option>
-              <option value="SELECTOR_RH">Sélecteur RH</option>
-            </select>
-            {roleError && <span role="alert">{roleError}</span>}
-          </div>
-
           <div
             className={styles.profileSection}
             aria-label={`Compte connecté : ${userName}`}

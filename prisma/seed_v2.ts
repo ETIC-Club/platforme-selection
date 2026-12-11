@@ -63,26 +63,24 @@ async function main() {
   });
 
   // Google ID and name are filled in on the first Google sign-in.
-  const lekhchineAdmin = await prisma.user.upsert({
-    where: { email: "oi_lekhchine@esi.dz" },
-    update: { isSuperAdmin: true, isActive: true },
-    create: {
-      email: "oi_lekhchine@esi.dz",
-      isSuperAdmin: true,
-    },
-  });
-
-  console.log(
-    `✅ Admins ready: ${primaryAdmin.email}, ${eticAdmin.email}, ${esiAdmin.email}, ${lekhchineAdmin.email}`,
+  const extraAdmins = await Promise.all(
+    ["oi_lekhchine@esi.dz", "oh_bouarab@esi.dz"].map((email) =>
+      prisma.user.upsert({
+        where: { email },
+        update: { isSuperAdmin: true, isActive: true },
+        create: { email, isSuperAdmin: true },
+      }),
+    ),
   );
+  const admins = [primaryAdmin, eticAdmin, esiAdmin, ...extraAdmins];
+
+  console.log(`✅ Admins ready: ${admins.map((a) => a.email).join(", ")}`);
 
   // Ensure admins NEVER have event selector assignments ("the admin doesn't do selection")
   await prisma.eventSelector.updateMany({
     data: { isActive: false },
     where: {
-      userId: {
-        in: [primaryAdmin.id, eticAdmin.id, esiAdmin.id, lekhchineAdmin.id],
-      },
+      userId: { in: admins.map((a) => a.id) },
     },
   });
   // 2. SELECTORS

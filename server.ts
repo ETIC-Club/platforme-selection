@@ -13,6 +13,10 @@ async function start() {
   const { createApiRouter } = await import("./server/api");
   const app = express();
   app.disable("x-powered-by");
+  // Behind a reverse proxy (Dokploy/Traefik) TLS ends at the proxy, so the
+  // public https scheme only arrives in X-Forwarded-Proto. Trust it from local
+  // and private-network proxies only, so origin checks see the real address.
+  app.set("trust proxy", "loopback, linklocal, uniquelocal");
   app.use("/api", await createApiRouter(resolve("src/app/api")));
   app.use((request, response) => frontend.getRequestHandler()(request, response));
   const server = app.listen(port, hostname, () => console.log(`Express API + Next.js frontend ready at http://${hostname}:${port}`));

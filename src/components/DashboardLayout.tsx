@@ -41,7 +41,6 @@ export function DashboardLayout({ eventContext, children, selectionMode = false,
       <div className={styles.contentWrapper}>
         <div className={styles.appChrome}><TopBar
           hideSearch={hideSearch}
-          currentRole={activeRole}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           userName={user.name}
