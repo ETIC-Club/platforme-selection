@@ -33,6 +33,7 @@ import { GET as listCandidates } from "@/app/api/events/[id]/candidates-paginate
 import { GET as allCandidates } from "@/app/api/events/[id]/candidates/route";
 import { GET as historyGet } from "@/app/api/history/route";
 import { POST as commentPost } from "@/app/api/event-comments/route";
+import { GET as rankingGet } from "@/app/api/events/[id]/ranking/route";
 
 const enabled = !!process.env.TEST_DATABASE_URL;
 // Explicit isolation: this suite must never run against the app's normal database.
@@ -229,7 +230,13 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect((await managementGet(request(`${path}/configuration`, "GET", selectorToken), context(event.id))).status).toBe(403);
     const claimed = await pull(event.id, selectorToken);
     const defaultRead = await allCandidates(request(`${path}/candidates`, "GET", selectorToken), context(event.id));
-    expect((await defaultRead.json()).candidates[0]).toMatchObject({ email: "", bio: "", prenom: "One" });
+    // No standard defaults: nothing is shared until columns of the imported CSV are chosen.
+    expect((await defaultRead.json()).candidates[0]).toMatchObject({ email: "", bio: "", prenom: "", answers: [] });
+    await expect((await managementGet(request(`${path}/configuration`, "GET", adminToken), context(event.id))).json()).resolves.toMatchObject({ fields: ["nom", "prenom", "email", "bio"] });
+    expect((await configureEvent(request(path, "PATCH", adminToken, { permissions: { RH: ["prenom", "bio"], Technique: [] } }), context(event.id))).status).toBe(200);
+    const granted = await allCandidates(request(`${path}/candidates`, "GET", selectorToken), context(event.id));
+    // The CSV header grants the identity column read from it, and answers keep the file's column order.
+    expect((await granted.json()).candidates[0]).toMatchObject({ email: "", nom: "", prenom: "One", answers: [{ column: "prenom", value: "One" }, { column: "bio", value: "Allowed answer" }] });
     expect((await configureEvent(request(path, "PATCH", adminToken, { permissions: { RH: ["bio"], Technique: [] } }), context(event.id))).status).toBe(200);
     const limited = await allCandidates(request(`${path}/candidates`, "GET", selectorToken), context(event.id));
     expect((await limited.json()).candidates[0]).toMatchObject({ email: "", nom: "", prenom: "", bio: "Allowed answer" });
@@ -262,6 +269,38 @@ describe.skipIf(!enabled)("database and API regressions", () => {
     expect((await archiveEvent(request(path, "DELETE", adminToken), context(event.id))).status).toBe(200);
     expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).archivedAt).not.toBeNull();
     expect(await prisma.evaluationHistory.count({ where: { evaluation: { assignment: { candidateId: rows[0].id } } } })).toBe(historyBefore);
+  });
+
+  it("caps final acceptances per group of a CSV column and feeds the selection sheet", async () => {
+    const event = await prisma.event.create({ data: { name: `${prefix}-tracks`, quotaParticipants: 64, nbEvalRh: 1, nbEvalTechnique: 0 } });
+    eventIds.push(event.id);
+    await prisma.eventSelector.create({ data: { eventId: event.id, userId: selectorUserId, selectorType: "RH" } });
+    const formation = "A quelle formation désirez-vous assister?";
+    const csv = `Adresse e-mail,Nom,Prénom,"${formation} \n"\na@tracks.test,A,Ann,Agentic AI\nb@tracks.test,B,Bob,Agentic AI\nc@tracks.test,C,Cy,Web Back-end`;
+    expect((await upload(adminToken, csv, event.id)).status).toBe(200);
+    const path = `/api/events/${event.id}`;
+    const management = await (await managementGet(request(`${path}/configuration`, "GET", adminToken), context(event.id))).json();
+    expect(management.fields).toEqual(["Adresse e-mail", "Nom", "Prénom", formation]);
+    expect(management.trackColumns.map((c: { column: string }) => c.column)).toEqual([formation]);
+    expect((await configureEvent(request(path, "PATCH", adminToken, { trackField: formation, trackQuotas: { "Agentic AI": 1 } }), context(event.id))).status).toBe(200);
+
+    const rows = await prisma.candidate.findMany({ where: { eventId: event.id }, orderBy: { csvRowNumber: "asc" } });
+    const decide = (id: string, status: string) => finalDecision(request(`/api/candidates/${id}/decision`, "PATCH", adminToken, { status }), { params: Promise.resolve({ candidateId: id }) });
+    // Two coordinators accepting at the same moment cannot overfill the group.
+    const both = await Promise.all([decide(rows[0].id, "accepted"), decide(rows[1].id, "accepted")]);
+    expect(both.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect((await both.find((response) => response.status === 409)!.json()).error).toMatch(/Agentic AI.*complet/);
+    expect((await decide(rows[2].id, "accepted")).status).toBe(200); // a group without quota is only bound by the event maximum
+    expect((await configureEvent(request(path, "PATCH", adminToken, { trackQuotas: { "Agentic AI": 0 } }), context(event.id))).status).toBe(409);
+
+    expect((await rankingGet(request(`${path}/ranking`, "GET", selectorToken), context(event.id))).status).toBe(403);
+    const ranking = await (await rankingGet(request(`${path}/ranking`, "GET", adminToken), context(event.id))).json();
+    expect(ranking.accepted).toBe(2);
+    expect(ranking.tracks).toEqual(expect.arrayContaining([
+      { value: "Agentic AI", quota: 1, candidates: 2, accepted: 1 },
+      { value: "Web Back-end", quota: null, candidates: 1, accepted: 1 },
+    ]));
+    expect(ranking.candidates.map((c: { name: string }) => c.name).sort()).toEqual(["Ann A", "Bob B", "Cy C"]);
   });
 
   it("serves authenticated JSON and multipart requests through Express", async () => {

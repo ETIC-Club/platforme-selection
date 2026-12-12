@@ -50,6 +50,12 @@ The administrator event dashboard also controls evaluation requirements, selecto
 
 Import CSV files from the administrator event dashboard. Each import retains its filename, columns, batch and original record number (header = 1, blank records included). Historical imports without this information are labelled unknown. A quoted multiline CSV field is one logical record. The sample `candidats-import.csv` contains fictitious candidates.
 
+The CSV is the source of truth for candidate fields. Every column is kept under its own header (whitespace cleaned, repeated headers numbered `Lien GitHub (2)`), so a Google Forms export imports as-is. Name, first name, e-mail and phone are recognised whatever their accents or wording (`Adresse e-mail`, `Numéro de téléphone`…) and copied into dedicated columns; only an e-mail column is required, for deduplication. A new event shares nothing with selectors: once a CSV is imported, the administrator chooses, per selector type, which of its columns are visible (the import popup leads straight to that choice). Granting a header such as `Adresse e-mail` also reveals the e-mail read from it.
+
+### Groups and final selection
+
+In the event configuration, a multiple-choice CSV column (for a training camp, the chosen formation) can split the participants, with a quota per value: 64 places over 4 formations are pre-filled as 16 each. The **Sélection finale** page lists every candidate, one tab per group, ranked by evaluation score (Accepter = 100, En attente = 50, Refuser = 0, averaged; ties by number of favourable decisions, then registration order). Coordinators accept candidates by hand; the server refuses an acceptance once the group quota or the event maximum is reached, under the event lock, so concurrent acceptances cannot overfill a group. The closing CSV export adds the group column.
+
 Set the initial Google Sheet URL in event Configuration before closing the event. To enable live Sheets export:
 
 1. Enable the Google Sheets API in your Google Cloud project and create a service account.

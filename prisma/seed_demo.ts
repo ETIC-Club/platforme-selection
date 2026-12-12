@@ -1,7 +1,11 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { distributeAssignments } from "../src/lib/assignments";
-import { DEFAULT_FIELDS } from "../src/lib/field-policy";
+// Demo data uses the historical normalized keys; real events choose among their CSV headers.
+const DEMO_FIELDS = {
+  RH: ["nom", "prenom", "education", "motivation", "disponibilite", "souhait", "cvUrl"],
+  Technique: ["nom", "prenom", "education", "competences", "bio", "githubUrl", "projets"],
+};
 
 /**
  * SEED DEMO — jeu de données volontairement varié pour tester TOUTES les
@@ -92,7 +96,7 @@ async function createEvent(admin: string, data: {
     googleSheetUrl: data.sheet ?? null, createdBy: admin, createdAt: daysAgo(data.createdDaysAgo),
   } });
   for (const selectorType of ["RH", "Technique"] as const)
-    await prisma.eventFieldVisibility.createMany({ data: DEFAULT_FIELDS[selectorType].map((fieldName) => ({ eventId: event.id, selectorType, fieldName })) });
+    await prisma.eventFieldVisibility.createMany({ data: DEMO_FIELDS[selectorType].map((fieldName) => ({ eventId: event.id, selectorType, fieldName })) });
   await prisma.log.create({ data: { userId: admin, action: "CREATE_EVENT", entityType: "Event", entityId: event.id, createdAt: daysAgo(data.createdDaysAgo) } });
   return event;
 }

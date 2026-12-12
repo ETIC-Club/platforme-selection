@@ -8,6 +8,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "4", nam
 const rows: CandidateDetail[] = [1, 2].map((id) => ({
   id: testId(id), eventId: testId(1), prenom: `Candidate${id}`, nom: "Test", email: `c${id}@test.example`, telephone: "",
   education: "ESI", bio: "A real answer", cvUrl: "", githubUrl: "", competences: ["React"], projets: [], finalStatus: null, evaluations: [],
+  answers: [{ column: "Établissement", value: "ESI" }, { column: "Réponse technique", value: "A real answer" }],
 }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const load = () => screen.findByRole("table", { name: "Candidatures attribuées" });
@@ -17,14 +18,15 @@ const rowAction = (name: string, candidate: string) => within(screen.getByRole("
 describe("selection workspace data flow", () => {
   it("exposes authorized documents and read-only decisions/history for closed events", async () => {
     const archived = structuredClone(rows[0]);
-    archived.cvUrl = "https://example.test/cv.pdf";
-    archived.githubUrl = "https://github.com/example";
+    archived.answers = [...archived.answers, { column: "CV", value: "https://example.test/cv.pdf" }, { column: "Lien GitHub", value: "https://github.com/example" }];
     archived.evaluations = [{ id: testId(11), selectorName: "Selector", selectorType: "RH", decision: "accepter", comment: "Saved comment", evaluatedAt: "2026-11-22T10:00:00Z", history: [{ id: testId(1), previousDecision: "en_attente", newDecision: "accepter", previousComment: "Old note", newComment: "Saved comment", modifiedAt: "2026-11-22T10:00:00Z" }] }];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ candidates: [archived], eventStatus: "termine" }))));
     render(<SelectorCandidatesView eventId={testId(1)} eventName="Camp" mode="history" />);
     await load();
-    expect(screen.getByRole("link", { name: "CV" }).getAttribute("href")).toBe(archived.cvUrl);
-    expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe(archived.githubUrl);
+    // Columns and links come from the CSV headers the selector may see.
+    expect(screen.getByRole("columnheader", { name: "Lien GitHub" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ouvrir CV" }).getAttribute("href")).toBe("https://example.test/cv.pdf");
+    expect(screen.getByRole("link", { name: "Ouvrir Lien GitHub" }).getAttribute("href")).toBe("https://github.com/example");
     expect((rowAction("Refuser", "Candidate1") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText(/Commentaire pour Candidate1/) as HTMLTextAreaElement).disabled).toBe(true);
     expect(screen.getByText(/Old note/)).toBeTruthy();

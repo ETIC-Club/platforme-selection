@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { normalizeProjects } from "@/lib/candidate-content";
+import { candidateAnswers, normalizeProjects, type CandidateAnswer } from "@/lib/candidate-content";
 import {
   getActor,
   candidateScope,
@@ -25,6 +25,8 @@ export interface CandidateDetail {
   cvUrl: string;
   githubUrl: string;
   responses?: Record<string, unknown>;
+  /** Visible CSV columns, in file order. */
+  answers: CandidateAnswer[];
   source?: { filename: string; row: number | null; batch: string | null } | null;
   competences: string[];
   projets: Array<{
@@ -52,6 +54,7 @@ export async function getCandidatesByEvent(
   const actor = await getActor();
   requireEventAccess(actor, eventId);
   const fields = await visibleFields(actor, eventId);
+  const event = await prisma.event.findUnique({ where: { id: eventId }, select: { identityColumns: true } });
   const candidates = await prisma.candidate.findMany({
     where: { eventId, ...(candidateId ? { id: candidateId } : {}), ...candidateScope(actor) },
     orderBy: [{ csvRowNumber: "asc" }, { id: "asc" }],
@@ -90,6 +93,12 @@ export async function getCandidatesByEvent(
         : [],
       projets: normalizeProjects(extra.projets),
       responses: extra,
+      answers: [
+        // Older imports kept e-mail and phone only in their own columns, not among the CSV answers.
+        ...(!event?.identityColumns && c.email ? [{ column: "Email", value: c.email }] : []),
+        ...(!event?.identityColumns && c.telephone ? [{ column: "Téléphone", value: c.telephone }] : []),
+        ...candidateAnswers(extra, c.importBatch?.columns),
+      ],
       source: actor.isSuperAdmin && c.importBatch ? { filename: c.importBatch.filename, row: c.sourceRowNumber, batch: c.importId } : null,
       finalStatus: c.finalStatus,
       evaluations: c.assignments

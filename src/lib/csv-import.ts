@@ -2,126 +2,79 @@ import Papa from "papaparse";
 import type { Prisma } from "@prisma/client";
 import type { CsvImportRowError } from "./types";
 import { HttpError } from "./auth";
+import { cleanHeader, identityOf, safeFieldName, type IdentityColumns, type IdentityKey } from "./field-policy";
 
-const columns: Record<string, string> = {
-  nom: "nom",
-  prenom: "prenom",
-  email: "email",
-  telephone: "telephone",
-  tel: "telephone",
-  phone: "telephone",
-  education: "education",
-  formation: "education",
-  bio: "bio",
-  cv_url: "cvUrl",
-  cv: "cvUrl",
-  github_url: "githubUrl",
-  github: "githubUrl",
-  competences: "competences",
-  compétences: "competences",
-  skills: "competences",
-};
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Cleans headers and numbers repeats: a form can ask "Lien GitHub" once per formation. */
+function uniqueHeaders(raw: string[]) {
+  const seen = new Map<string, number>();
+  return raw.map((header, index) => {
+    let name = cleanHeader(header) || `Colonne ${index + 1}`;
+    if (!safeFieldName(name)) name = `Colonne ${index + 1}`;
+    const count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    return count === 1 ? name : `${name} (${count})`;
+  });
+}
+
 export function parseCandidateCsv(text: string) {
-  const parsed = Papa.parse<Record<string, unknown>>(
-    text.replace(/^\uFEFF/, ""),
-    {
-      header: true,
-      skipEmptyLines: false,
-      transformHeader: (h) => h.trim().toLowerCase(),
-      transform: (value) => value.trim(),
-    },
-  );
-  const headers = parsed.meta.fields ?? [];
-  for (const field of ["nom", "prenom", "email"])
-    if (!headers.includes(field))
-      throw new HttpError(400, `Colonne requise manquante : ${field}.`);
-  if (!parsed.data.length || parsed.data.length > 5000)
-    throw new HttpError(
-      400,
-      "Le fichier doit contenir entre 1 et 5000 lignes.",
-    );
+  const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { header: false, skipEmptyLines: false });
+  const [headerRow, ...records] = parsed.data;
+  if (!headerRow?.some((cell) => cell.trim())) throw new HttpError(400, "Le fichier ne contient pas de ligne d’en-tête.");
+  const headers = uniqueHeaders(headerRow);
+
+  const identity: IdentityColumns = {};
+  headers.forEach((header) => {
+    const key = identityOf(header);
+    if (key) identity[key] = [...(identity[key] ?? []), header];
+  });
+  if (!identity.email)
+    throw new HttpError(400, `Aucune colonne e-mail détectée : elle sert à repérer les doublons. Colonnes trouvées : ${headers.join(", ")}.`);
+  // Papa leaves one empty record after a trailing newline.
+  while (records.length && records[records.length - 1].every((cell) => !cell.trim())) records.pop();
+  if (!records.length || records.length > 5000)
+    throw new HttpError(400, "Le fichier doit contenir entre 1 et 5000 lignes.");
+
   const badRows = new Map<number, string>();
   for (const error of parsed.errors) {
-    if (error.row === undefined)
-      throw new HttpError(400, "Fichier CSV invalide.");
+    if (error.row === undefined) throw new HttpError(400, "Fichier CSV invalide.");
     badRows.set(error.row, error.message);
   }
+
   const errors: CsvImportRowError[] = [];
-  const rows: Array<{
-    row: number;
-    nom: string;
-    prenom: string;
-    email: string;
-    telephone: string | null;
-    extraData: Prisma.InputJsonObject;
-  }> = [];
+  const rows: Array<{ row: number; nom: string | null; prenom: string | null; email: string; telephone: string | null; extraData: Prisma.InputJsonObject }> = [];
   const seen = new Set<string>();
   let skipped = 0;
   let failed = 0;
-  parsed.data.forEach((raw, index) => {
-    const row = index + 2;
-    if (Object.values(raw).every((value) => typeof value === "string" && !value.trim())) return;
-    if (
-      badRows.has(index) ||
-      Object.values(raw).some((value) => typeof value !== "string")
-    ) {
-      errors.push({
-        row,
-        reason: badRows.get(index) ?? "Nombre de colonnes invalide.",
-      });
+  records.forEach((cells, index) => {
+    const row = index + 2; // record number, header = 1
+    if (cells.every((cell) => !cell.trim())) return;
+    if (badRows.has(index + 1) || cells.length !== headers.length) {
+      errors.push({ row, reason: badRows.get(index + 1) ?? "Nombre de colonnes invalide." });
       failed++;
       return;
     }
-    const mapped: Record<string, string> = Object.create(null);
-    const extra: Record<string, string | string[]> = Object.create(null);
-    for (const [key, value] of Object.entries(raw)) {
-      if (Object.hasOwn(columns, key))
-        mapped[columns[key]] = String(value).trim();
-      else if (
-        !["__proto__", "constructor", "prototype", "__parsed_extra"].includes(
-          key,
-        ) &&
-        value
-      )
-        extra[key] = String(value).trim();
-    }
-    const email = mapped.email?.toLowerCase();
-    if (
-      !mapped.nom ||
-      !mapped.prenom ||
-      !email ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-      errors.push({ row, reason: "Nom, prénom et email valide requis." });
+    const extra: Record<string, string> = {};
+    headers.forEach((header, column) => {
+      const value = cells[column].trim();
+      if (value) extra[header] = value;
+    });
+    const first = (key: IdentityKey) => identity[key]?.map((header) => extra[header]).find(Boolean) ?? null;
+    const email = first("email")?.toLowerCase();
+    if (!email || !EMAIL.test(email)) {
+      errors.push({ row, field: identity.email?.[0], reason: "Adresse e-mail valide requise." });
       failed++;
       return;
     }
     if (seen.has(email)) {
-      errors.push({
-        row,
-        field: "email",
-        reason: `Doublon dans le fichier : ${email}`,
-      });
+      errors.push({ row, field: identity.email?.[0], reason: `Doublon dans le fichier : ${email}` });
       skipped++;
       return;
     }
     seen.add(email);
-    for (const key of ["education", "bio", "cvUrl", "githubUrl"])
-      if (mapped[key]) extra[key] = mapped[key];
-    if (mapped.competences)
-      extra.competences = mapped.competences
-        .split(/[,;|]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-    rows.push({
-      row,
-      nom: mapped.nom,
-      prenom: mapped.prenom,
-      email,
-      telephone: mapped.telephone || null,
-      extraData: extra,
-    });
+    rows.push({ row, nom: first("nom"), prenom: first("prenom"), email, telephone: first("telephone"), extraData: extra });
   });
   if (!rows.length && !failed && !skipped) throw new HttpError(400, "Le fichier ne contient aucun candidat.");
-  return { rows, errors, skipped, failed, headers };
+  return { rows, errors, skipped, failed, headers, identity };
 }

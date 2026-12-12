@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withApiAuth, lockEvent, getActor } from "@/lib/auth";
 import { escapeCsv } from "@/lib/csv";
+import { trackValueOf } from "@/lib/tracks";
 
 export const POST = withApiAuth(
   async (
@@ -36,8 +37,9 @@ export const POST = withApiAuth(
           },
         });
         const closedAt = event.closedAt ?? event.createdAt;
-        const headers = ["Nom", "Prénom", "Email", "Téléphone"];
-        const rows = candidates.map((c) => [c.nom, c.prenom, c.email, c.telephone].map(escapeCsv).join(","));
+        const track = event.trackField;
+        const headers = ["Nom", "Prénom", "Email", "Téléphone", ...(track ? [track] : [])];
+        const rows = candidates.map((c) => [c.nom, c.prenom, c.email, c.telephone, ...(track ? [trackValueOf(c.extraData, track)] : [])].map(escapeCsv).join(","));
         await tx.export.create({
           data: {
             eventId,

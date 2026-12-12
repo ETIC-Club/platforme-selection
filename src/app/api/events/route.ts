@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActor, withApiAuth, HttpError } from "@/lib/auth";
 import { getActiveEvents } from "@/services/dataService";
-import { DEFAULT_FIELDS } from "@/lib/field-policy";
 import { normalizeSheetUrl } from "@/lib/google-sheets";
 
 export const GET = withApiAuth(async (request: NextRequest) => {
@@ -63,8 +62,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
         createdBy: actor.id,
       },
     });
-    for (const selectorType of ["RH", "Technique"] as const)
-      await tx.eventFieldVisibility.createMany({ data: DEFAULT_FIELDS[selectorType].map((fieldName) => ({ eventId: saved.id, selectorType, fieldName })) });
+    // No visibility rows yet: the visible fields are chosen among the columns of the first imported CSV.
     await tx.log.create({
       data: {
         userId: actor.id,

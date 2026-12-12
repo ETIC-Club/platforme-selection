@@ -21,6 +21,8 @@ interface CsvImportModalProps {
   userRole: string;
   onClose: () => void;
   onImportComplete: () => void;
+  /** Offered after a successful import: the CSV columns are now configurable. */
+  onConfigureColumns?: () => void;
 }
 
 /** First 5 rows of parsed CSV for the preview table */
@@ -34,6 +36,7 @@ export function CsvImportModal({
   eventId,
   onClose,
   onImportComplete,
+  onConfigureColumns,
 }: CsvImportModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
@@ -193,7 +196,10 @@ export function CsvImportModal({
         <button type="button" className={modal.primary} onClick={handleImport} disabled={!file || importing} aria-label="Importer le fichier CSV">
           {importing ? <><span className={modal.spinner} />Import en cours...</> : "Importer"}
         </button>
-      </> : <button type="button" className={modal.primary} onClick={onClose}>Fermer</button>}>
+      </> : <>
+        <button type="button" className={result.inserted > 0 && onConfigureColumns ? modal.secondary : modal.primary} onClick={onClose}>Fermer</button>
+        {result.inserted > 0 && onConfigureColumns && <button type="button" className={modal.primary} onClick={onConfigureColumns}>Configurer les colonnes visibles</button>}
+      </>}>
       {/* Template download link */}
       <a
         href="/candidates-template.csv"
@@ -229,6 +235,10 @@ export function CsvImportModal({
           <div className={styles.dropZoneSubtext}>
             .csv uniquement — 5 Mo max — Séparateurs: virgule ou
             point-virgule
+          </div>
+          <div className={styles.dropZoneSubtext}>
+            Toutes les colonnes sont conservées telles quelles ; une colonne
+            e-mail est requise pour repérer les doublons.
           </div>
         </div>
       ) : (

@@ -55,6 +55,7 @@ const candidate = {
   createdAt: "2026-11-22T00:00:00Z",
   finalStatus: null,
   evaluations: [],
+  answers: [],
   extraData: {
     education: "ESI",
     competences: ["React", "SQL"],

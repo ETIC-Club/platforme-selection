@@ -1,0 +1,26 @@
+/* Selection sheet specifics; panel, table and button basics come from eventManagement.module.css. */
+.total { background: #fff; border: 1px solid #d9e5e2; border-top: 3px solid #087f78; border-radius: 14px; padding: 14px 20px; min-width: 150px; }
+.total span { display: block; font-size: 12px; color: #526573; }
+.total strong { display: block; font-size: 26px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+div.tabs button { background: #fff; color: #24323c; border: 1px solid #becbce; box-shadow: none; padding: 9px 14px; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+div.tabs button small { font-weight: 500; font-size: 11px; color: #536675; }
+.tabs button.active { border-color: #087f78; background: #e8f7f2; color: #086357; }
+.tabs button.complete small { color: #086357; font-weight: 700; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.filters input, .filters select { font: inherit; font-size: 13px; padding: 9px 12px; border: 1px solid #becbce; border-radius: 6px; background: #fff; min-width: 220px; }
+
+div.tall { max-height: calc(100vh - 300px); min-height: 240px; background: #fff; border: 1px solid #dce5e5; border-radius: 10px; }
+.sub { display: block; font-size: 11px; color: #6b7280; margin-top: 2px; white-space: normal; }
+.accepted td { background: #f1fbf6; }
+.refused td { color: #8a949b; }
+.decision { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+div.decision button { padding: 6px 12px; font-size: 12px; }
+.decision button.refuse { background: #fff; color: #9c2333; border: 1px solid #e6b7bf; box-shadow: none; }
+.decision button.reset { background: #fff; color: #24323c; border: 1px solid #becbce; box-shadow: none; }
+.badgeAccepted, .badgeRefused { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.badgeAccepted { color: #146b4d; background: #e5f7ed; }
+.badgeRefused { color: #c1333f; background: #faeaea; }
+.empty { text-align: center; padding: 24px; }

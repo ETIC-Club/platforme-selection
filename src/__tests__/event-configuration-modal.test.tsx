@@ -55,6 +55,37 @@ describe("event configuration popup", () => {
     expect(screen.getByLabelText("Nom de l’événement").matches(":disabled")).toBe(true);
   });
 
+  it("waits for an imported CSV before offering any column", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<EventConfigurationModal eventId={testId(7)} data={{ ...config(), fields: [], permissions: { RH: [], Technique: [] } }} onSaved={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText(/Importez d’abord le fichier CSV/)).toBeTruthy();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("lists the CSV headers as fields and splits the participant quota over the chosen column", async () => {
+    const formation = "A quelle formation désirez-vous assister?";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSaved = vi.fn();
+    render(<EventConfigurationModal eventId={testId(7)} onSaved={onSaved} onClose={vi.fn()} data={{
+      ...config(), event: { ...config().event, quotaParticipants: 64 },
+      fields: ["Adresse e-mail", formation], permissions: { RH: [], Technique: [] },
+      trackColumns: [{ column: formation, values: ["Agentic AI", "Web Back-end", "Web Front-end", "UI / UX Design"].map((value) => ({ value, count: 10 })) }],
+    }} />);
+    expect(screen.getAllByLabelText("Adresse e-mail")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Tout cocher" })[0]);
+    fireEvent.change(screen.getByLabelText("Colonne de répartition"), { target: { value: formation } });
+    expect((screen.getByLabelText(/Agentic AI/) as HTMLInputElement).value).toBe("16");
+    fireEvent.change(screen.getByLabelText(/UI \/ UX Design/), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      permissions: { RH: ["Adresse e-mail", formation], Technique: [] },
+      trackField: formation,
+      trackQuotas: { "Agentic AI": 16, "Web Back-end": 16, "Web Front-end": 16 },
+    });
+  });
+
   it("closes with Escape and with Annuler without saving", () => {
     const { fetchMock, onClose } = setup();
     fireEvent.keyDown(document, { key: "Escape" });

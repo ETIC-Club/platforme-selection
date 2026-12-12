@@ -6,6 +6,7 @@ import { distributeAssignments, eventCoverage } from "@/lib/assignments";
 import { rejectShortage, worsens } from "@/lib/assignment-guard";
 import { DENY_ALL, safeFieldName } from "@/lib/field-policy";
 import { normalizeSheetUrl } from "@/lib/google-sheets";
+import { MAX_TRACK_VALUES } from "@/lib/tracks";
 
 export const GET = withApiAuth(
   async (_request: NextRequest, context: RouteContext<"/api/events/[id]">) => {
@@ -37,6 +38,20 @@ export const PATCH = withApiAuth(
     if (body.permissions) for (const type of ["RH", "Technique"]) {
       if (!Array.isArray(body.permissions[type]) || !body.permissions[type].every(safeFieldName))
         throw new HttpError(400, "Champs de visibilité invalides.");
+    }
+    if (body.trackField !== undefined) {
+      if (body.trackField !== null && !safeFieldName(body.trackField))
+        throw new HttpError(400, "Colonne de répartition invalide.");
+      data.trackField = body.trackField;
+    }
+    let trackQuotas: Record<string, number> | undefined;
+    if (body.trackQuotas !== undefined) {
+      const raw = body.trackQuotas;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.keys(raw).length > MAX_TRACK_VALUES ||
+        !Object.entries(raw).every(([value, quota]) => safeFieldName(value) && Number.isSafeInteger(quota) && (quota as number) >= 0))
+        throw new HttpError(400, "Quotas par groupe invalides.");
+      trackQuotas = raw as Record<string, number>;
+      data.trackQuotas = trackQuotas;
     }
     if (body.name !== undefined) {
       if (typeof body.name !== "string" || !body.name.trim())
@@ -77,6 +92,15 @@ export const PATCH = withApiAuth(
         await lockEvent(tx, id);
         if (typeof data.quotaParticipants === "number" && data.quotaParticipants < await tx.candidate.count({ where: { eventId: id, finalStatus: "accepte" } }))
           throw new HttpError(409, "Le quota ne peut pas être inférieur au nombre de participants déjà acceptés.");
+        if (trackQuotas) {
+          const current = await tx.event.findUniqueOrThrow({ where: { id }, select: { trackField: true } });
+          const field = data.trackField !== undefined ? (data.trackField as string | null) : current.trackField;
+          if (field) for (const [value, quota] of Object.entries(trackQuotas)) {
+            const accepted = await tx.candidate.count({ where: { eventId: id, finalStatus: "accepte", extraData: { path: [field], equals: value } } });
+            if (quota < accepted)
+              throw new HttpError(409, `Le quota « ${value} » (${quota}) est inférieur aux ${accepted} participants déjà acceptés.`);
+          }
+        }
         if (body.permissions) {
           await tx.eventFieldVisibility.deleteMany({ where: { eventId: id } });
           for (const selectorType of ["RH", "Technique"] as const) {

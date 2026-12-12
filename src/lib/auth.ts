@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { SESSION_COOKIE, verifySession } from "./session";
-import { DEFAULT_FIELDS, DENY_ALL } from "./field-policy";
+import { DENY_ALL, withIdentityFields } from "./field-policy";
 
 export class HttpError extends Error {
   constructor(
@@ -121,13 +121,13 @@ export async function visibleFields(
   const types = actor.eventSelectors
     .filter((s) => s.eventId === eventId && s.isActive)
     .map((s) => s.selectorType);
-  const rows = await prisma.eventFieldVisibility.findMany({
-    where: { eventId, selectorType: { in: types } },
-  });
-  return new Set(types.flatMap((type) => {
-    const configured = rows.filter((row) => row.selectorType === type);
-    return configured.length ? configured.map((row) => row.fieldName).filter((name) => name !== DENY_ALL) : DEFAULT_FIELDS[type];
-  }));
+  const [rows, event] = await Promise.all([
+    prisma.eventFieldVisibility.findMany({ where: { eventId, selectorType: { in: types } } }),
+    prisma.event.findUnique({ where: { id: eventId }, select: { identityColumns: true } }),
+  ]);
+  // Nothing is shared until an administrator picks columns from the imported CSV.
+  const granted = rows.map((row) => row.fieldName).filter((name) => name !== DENY_ALL);
+  return withIdentityFields(granted, event?.identityColumns);
 }
 
 export function filterCandidateFields<

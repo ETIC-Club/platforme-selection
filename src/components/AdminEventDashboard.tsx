@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DashboardSkeleton } from "./Skeleton";
@@ -21,6 +21,9 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
   const [importOpen, setImportOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [configurationOpen, setConfigurationOpen] = useState(false);
+  const [focusColumns, setFocusColumns] = useState(false);
+  // Set when the import popup hands over to the configuration: open it once the new columns are loaded.
+  const configureAfterLoad = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/events/${eventId}/configuration`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
@@ -28,6 +31,7 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
       if (!response.ok) throw new Error(value.error || "Chargement impossible.");
       if (controller.signal.aborted) return;
       setData(value);
+      if (configureAfterLoad.current) { configureAfterLoad.current = false; setFocusColumns(true); setConfigurationOpen(true); }
     }).catch((err) => { if (!controller.signal.aborted) setError(err.message); });
     return () => controller.abort();
   }, [eventId, version]);
@@ -54,6 +58,8 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
   }));
   const ready = readiness.every((track) => track.available >= track.required);
   const hasManualCapacity = data.selectors.some((selector) => selector.targetCandidates !== null);
+  const blindTypes = readiness.filter((track) => track.required > 0 && !data.permissions[track.type]?.length).map((track) => track.type);
+  const openColumns = () => { setFocusColumns(true); setConfigurationOpen(true); };
   const stats = [
     ["Candidatures", m.candidates], ["Prises en charge", m.assigned], ["Sans prise en charge", m.unassigned],
     ["Évaluations nécessaires", m.required], ["Réalisées", m.completed], ["Restantes", m.remaining],
@@ -66,7 +72,8 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
   <section className={styles.container}>
     <header className={styles.header}><div><h1>{event.name}</h1><p>{closed ? "Événement clôturé · Consultation et export" : "Administration de la sélection"}{event.archivedAt ? " · Archivé" : ""}</p></div>
       <div className={styles.actions}>
-        <button aria-haspopup="dialog" onClick={() => setConfigurationOpen(true)}>Configuration</button>
+        <button aria-haspopup="dialog" onClick={() => { setFocusColumns(false); setConfigurationOpen(true); }}>Configuration</button>
+        {!!m.candidates && <Link href={`/events/${eventId}/selection`}>Sélection finale</Link>}
         {!closed && <><button disabled={!ready} title={ready ? undefined : "Ajoutez d’abord les sélecteurs requis"} onClick={() => setImportOpen(true)}>Importer un CSV</button><button disabled={busy} onClick={() => setCloseOpen(true)}>Clôturer l’événement</button></>}
         {closed && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/export`, "POST", {})}>Exporter vers Google Sheets</button>}
       </div>
@@ -79,6 +86,17 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
         {track.available < track.required && ` — il en manque ${track.required - track.available}`}
       </li>)}</ul>
       {!ready && <p><Link href={`/events/${eventId}/selectors`}>Ajouter des sélecteurs</Link> ou réduire le nombre d’évaluations dans « Configuration ».</p>}
+    </section>}
+    {!closed && !!m.candidates && !!blindTypes.length && <section className={styles.panel} aria-label="Colonnes visibles">
+      <h2>Choisissez les colonnes visibles</h2>
+      <p className={styles.todo}>Aucune colonne du CSV n’est partagée avec les sélecteurs {blindTypes.join(" et ")} : ils verront des candidatures sans contenu.</p>
+      <button aria-haspopup="dialog" onClick={openColumns}>Configurer les colonnes</button>
+    </section>}
+    {!!data.tracks.length && <section className={styles.panel} aria-label="Répartition des participants">
+      <div className={styles.header}><h2>Répartition · {data.event.trackField}</h2><Link href={`/events/${eventId}/selection`}>Ouvrir la sélection finale</Link></div>
+      <ul className={styles.checklist}>{data.tracks.map((track) => <li key={track.value} className={track.quota !== null && track.accepted >= track.quota ? styles.ok : undefined}>
+        {track.value} : {track.accepted} accepté(s){track.quota !== null ? ` / ${track.quota}` : ""} · {track.candidates} candidature(s)
+      </li>)}</ul>
     </section>}
     <div className={styles.stats}>{stats.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <section className={styles.panel}><h2>Progression des évaluations</h2><p>Les décisions enregistrées comptent, y compris « En attente ». Les réservations en cours ne sont pas des évaluations terminées.</p>
@@ -103,9 +121,10 @@ export function AdminEventDashboard({ eventId }: { eventId: string }) {
       {item.destination === "sheets" && item.status !== "completed" && <button disabled={busy} onClick={() => void mutate(`/api/events/${eventId}/export`, "POST", { exportId: item.id })}>Réessayer cet export</button>}{item.error && <p className={styles.error}>{item.error}</p>}
     </div>)}</section>}
   </section>
-    {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} onClose={() => setConfigurationOpen(false)}
+    {configurationOpen && <EventConfigurationModal eventId={eventId} data={data} focusColumns={focusColumns} onClose={() => setConfigurationOpen(false)}
       onSaved={() => { setConfigurationOpen(false); setError(""); setNotice("Configuration enregistrée."); refresh(); router.refresh(); }} />}
-    {importOpen && <CsvImportModal eventId={eventId} userRole="SUPER_ADMIN" onClose={() => setImportOpen(false)} onImportComplete={refresh} />}
+    {importOpen && <CsvImportModal eventId={eventId} userRole="SUPER_ADMIN" onClose={() => setImportOpen(false)} onImportComplete={refresh}
+      onConfigureColumns={() => { setImportOpen(false); configureAfterLoad.current = true; refresh(); }} />}
     <CloseEventModal isOpen={closeOpen} eventId={eventId} eventName={event.name} onClose={() => { setCloseOpen(false); refresh(); }} />
   </>;
 }

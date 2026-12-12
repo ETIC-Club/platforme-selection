@@ -10,6 +10,7 @@ import {
 } from "./auth";
 import { prisma } from "./prisma";
 import { CandidateStatus, Prisma } from "@prisma/client";
+import { parseTrackQuotas, trackValueOf } from "./tracks";
 
 // This is a TypeScript "type alias": it says CandidateStatusFilter can ONLY
 // ever be one of these three exact strings. If you typo 'pendng' anywhere,
@@ -40,7 +41,7 @@ export interface CandidateListItem {
   id: string;
   fullName: string;
   email: string | null;
-  extraLine: string | null; // TODO: pull from `extraData` once we know which CSV column to show (e.g. school/filière)
+  extraLine: string | null; // the candidate's group (event.trackField), else the legacy `ecole` value
   finalStatus: CandidateStatus | null;
   evaluationsCompleted: number;
   evaluationsRequired: number;
@@ -134,13 +135,14 @@ export async function getCandidates({
     const commentCount = evaluations.filter((e) => !!e.comment?.trim()).length;
 
     const extraData = c.extraData as Record<string, unknown> | null;
-    const ecole = extraData?.ecole ? String(extraData.ecole) : null;
+    const ecole = extraData?.ecole && (!fields || fields.has("ecole")) ? String(extraData.ecole) : null;
+    const track = event.trackField && (!fields || fields.has(event.trackField)) ? trackValueOf(extraData, event.trackField) : null;
 
     return {
       id: c.id,
       fullName: [!fields || fields.has("prenom") ? c.prenom : null, !fields || fields.has("nom") ? c.nom : null].filter(Boolean).join(" ") || `Candidat #${c.id}`,
       email: !fields || fields.has("email") ? c.email : null,
-      extraLine: !fields || fields.has("ecole") ? ecole : null,
+      extraLine: track ?? ecole,
       finalStatus: c.finalStatus,
       evaluationsCompleted,
       evaluationsRequired,
@@ -181,6 +183,16 @@ export async function setCandidateDecision(
       const accepted = await tx.candidate.count({ where: { eventId: candidate.eventId, finalStatus: "accepte" } });
       if (event.quotaParticipants !== null && accepted >= event.quotaParticipants)
         throw new HttpError(409, "Le nombre maximum de participants est atteint.");
+      // The event row lock taken above serialises concurrent acceptances in the same group.
+      const track = trackValueOf(candidate.extraData, event.trackField);
+      const trackQuota = track === null ? undefined : parseTrackQuotas(event.trackQuotas)[track];
+      if (track !== null && trackQuota !== undefined) {
+        const acceptedInTrack = await tx.candidate.count({ where: {
+          eventId: candidate.eventId, finalStatus: "accepte", extraData: { path: [event.trackField!], equals: track },
+        } });
+        if (acceptedInTrack >= trackQuota)
+          throw new HttpError(409, `Le groupe « ${track} » est complet (${trackQuota} participants).`);
+      }
     }
 
     const dbStatus = STATUS_TO_DB[status] ?? null;

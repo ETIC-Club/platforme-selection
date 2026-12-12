@@ -19,6 +19,7 @@ interface Props {
 }
 
 type TabType =
+  | "réponses"
   | "information"
   | "compétences"
   | "liens"
@@ -27,6 +28,7 @@ type TabType =
   | "historique";
 
 const TABS: TabType[] = [
+  "réponses",
   "information",
   "compétences",
   "liens",
@@ -71,7 +73,7 @@ const API_TO_FINAL: Record<ApiDecision, string> = { accepted: "accepte", refused
 const FINAL_LABEL: Record<string, string> = { accepte: "Acceptée", refuse: "Refusée", en_attente: "En attente" };
 
 export function CandidateProfile({ candidate, eventId }: Props) {
-  const [activeTab, setActiveTab] = useState<TabType>("information");
+  const [activeTab, setActiveTab] = useState<TabType>(candidate.answers?.length ? "réponses" : "information");
   const [finalStatus, setFinalStatus] = useState<FinalStatus>(candidate.finalStatus);
   const [decisionError, setDecisionError] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
@@ -262,6 +264,18 @@ export function CandidateProfile({ candidate, eventId }: Props) {
               </div>
 
               <div className={styles.tabContent}>
+                {activeTab === "réponses" && (
+                  // Every column of the imported CSV, in file order: the form itself is the source of truth.
+                  <div className={styles.answers}>
+                    {candidate.answers.length === 0 ? <p className={styles.infoLabel}>Aucune réponse importée.</p> : candidate.answers.map((answer) => (
+                      <div className={styles.infoBlock} key={answer.column}>
+                        <span className={styles.infoLabel}>{answer.column}</span>
+                        <span className={styles.infoValue}>{/^https?:\/\//i.test(answer.value) ? <a href={answer.value} target="_blank" rel="noreferrer">{answer.value}</a> : answer.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {activeTab === "information" && (
                   <div>
                     <div className={styles.sectionTitle}>

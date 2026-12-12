@@ -7,6 +7,7 @@ import {
   HttpError,
 } from "./auth";
 import { prisma } from "./prisma";
+import { candidateAnswers, type CandidateAnswer } from "./candidate-content";
 
 export interface CandidateDetailEvaluation {
   selectorName: string;
@@ -26,6 +27,8 @@ export interface CandidateDetail {
   email: string | null;
   telephone: string | null;
   extraData: Record<string, unknown> | null;
+  /** Visible CSV answers in the column order of the imported file. */
+  answers: CandidateAnswer[];
   evaluations: CandidateDetailEvaluation[];
   createdAt: string;
   finalStatus: string | null;
@@ -47,6 +50,7 @@ export async function getCandidateDetail(
   const raw = await prisma.candidate.findFirst({
     where: { id: candidateId, ...candidateScope(actor) },
     include: {
+      importBatch: { select: { columns: true } },
       assignments: {
         where: actor.isSuperAdmin
           ? {}
@@ -90,6 +94,7 @@ export async function getCandidateDetail(
     // tells TypeScript "trust me, it's a plain object", which it is here
     // since that's how extraData gets stored from the CSV import.
     extraData: candidate.extraData as Record<string, unknown> | null,
+    answers: candidateAnswers((candidate.extraData ?? {}) as Record<string, unknown>, raw.importBatch?.columns),
     evaluations,
     nom: candidate.nom,
     prenom: candidate.prenom,

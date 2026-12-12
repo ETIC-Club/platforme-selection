@@ -36,6 +36,12 @@ model Event {
   googleSheetUrl      String?                @map("google_sheet_url")
   csvOriginalFilename String?                @map("csv_original_filename")
   csvColumns          Json?                  @map("csv_columns")
+  // CSV header(s) each identity column was read from, e.g. { "email": ["Adresse e-mail"] }.
+  identityColumns     Json?                  @map("identity_columns")
+  // CSV column splitting accepted participants into groups (e.g. the chosen formation).
+  trackField          String?                @map("track_field")
+  // Maximum accepted participants per value of trackField, e.g. { "Agentic AI": 16 }.
+  trackQuotas         Json?                  @map("track_quotas")
   nbEvalRh            Int                    @default(0) @map("nb_eval_rh")
   nbEvalTechnique     Int                    @default(0) @map("nb_eval_technique")
   status              EventStatus            @default(en_cours)

@@ -89,7 +89,7 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
       name: isSuperAdmin ? "Candidatures" : "Mes candidatures",
       href: `/events/${eventId}/candidatures`,
       icon: UserSingleIcon,
-      active: pathname.includes(`/events/${eventId}/candidatures`),
+      active: pathname.includes(`/events/${eventId}/candidatures`) || pathname === `/events/${eventId}/selection`,
       rolesAllowed: "all" as const,
       subItems: isSuperAdmin
         ? [
@@ -100,6 +100,10 @@ export function Sidebar({ isSuperAdmin, eventContext }: SidebarProps) {
             {
               name: "Décisions finales",
               href: `/events/${eventId}/candidatures/decisions`,
+            },
+            {
+              name: "Sélection finale",
+              href: `/events/${eventId}/selection`,
             },
           ]
         : [],

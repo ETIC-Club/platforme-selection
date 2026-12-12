@@ -341,3 +341,7 @@
 .finalDecision > span { font-size: 13px; font-weight: 700; color: #24323c; }
 .finalDecision > span + span { flex: 0 0 170px; }
 .finalDecisionError { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff0f2; color: #9c2333; font-size: 13px; }
+
+/* Imported CSV answers: one block per column, long free-text answers keep their line breaks. */
+.answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px 28px; }
+.answers .infoValue { white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }

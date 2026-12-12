@@ -6,32 +6,22 @@ import { useAuth } from "@/context/AuthContext";
 import type { CandidateDetail } from "@/services/candidateService";
 import styles from "./selectorCandidates.module.css";
 import { safeWebUrl } from "@/lib/candidate-content";
-import { CANDIDATE_FIELDS } from "@/lib/field-policy";
 import { TableSkeleton } from "@/components/Skeleton";
 
 type Decision = "accepter" | "rejeter" | "en_attente";
 const decisionLabels = { accepter: "Acceptée", rejeter: "Refusée", en_attente: "En attente" };
-const columns: Array<{ key: keyof CandidateDetail; label: string }> = [
-  { key: "email", label: "Email" },
-  { key: "telephone", label: "Téléphone" },
-  { key: "education", label: "Formation" },
-  { key: "competences", label: "Compétences" },
-  { key: "disponibilite", label: "Disponibilité" },
-  { key: "souhait", label: "Souhait" },
-  { key: "bio", label: "Réponse technique" },
-  { key: "motivation", label: "Motivation" },
-  { key: "cvUrl", label: "CV" },
-  { key: "githubUrl", label: "GitHub" },
-  { key: "responses", label: "Autres réponses" },
-];
-const cellValue = (value: unknown): string => Array.isArray(value) ? value.map(cellValue).join(", ") : value && typeof value === "object" ? Object.entries(value).filter(([key]) => !CANDIDATE_FIELDS.includes(key)).map(([key, item]) => `${key} : ${typeof item === "object" ? JSON.stringify(item) : String(item)}`).join("\n") || "—" : value === null || value === undefined || value === "" ? "—" : String(value);
 
+// Columns come from the imported CSV, limited server-side to what this selector type may see.
+const answerOf = (candidate: CandidateDetail, column: string) => candidate.answers?.find((answer) => answer.column === column)?.value ?? "";
+const columnsOf = (candidates: CandidateDetail[]) => [...new Set(candidates.flatMap((candidate) => candidate.answers?.map((answer) => answer.column) ?? []))];
 const candidateName = (candidate: CandidateDetail) => [candidate.prenom, candidate.nom].filter(Boolean).join(" ") || `Candidature #${candidate.id}`;
-const hasContent = (candidate: CandidateDetail, key: keyof CandidateDetail) => {
-  if (key === "cvUrl" || key === "githubUrl") return Boolean(safeWebUrl(String(candidate[key] ?? "")));
-  const text = cellValue(candidate[key]).trim();
-  return text !== "" && text !== "—";
-};
+const initials = (candidate: CandidateDetail) => [candidate.prenom, candidate.nom].filter(Boolean).map((part) => part[0]).join("").toUpperCase() || "#";
+const searchText = (candidate: CandidateDetail) => [candidate.prenom, candidate.nom, candidate.email, ...(candidate.answers?.map((answer) => answer.value) ?? [])].join(" ").toLowerCase();
+function AnswerValue({ value, column, long }: { value: string; column: string; long?: boolean }) {
+  const url = safeWebUrl(value);
+  if (url) return <a target="_blank" rel="noreferrer" href={url}>{long ? `Ouvrir ${column}` : "Ouvrir"}</a>;
+  return long ? <>{value || "—"}</> : <span className={styles.cellText} title={value}>{value || "—"}</span>;
+}
 
 interface Props {
   eventId: string;
@@ -77,7 +67,7 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     setClosed(data.eventStatus === "termine");
     setQueueReason(data.reason ?? "");
   }, [eventId]);
-  const [visibleColumns, setVisibleColumns] = useState(columns.map((c) => c.key));
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
   const evaluationOf = (candidate: CandidateDetail) => candidate.evaluations.find((e) => e.selectorType === selectorType);
 
   useEffect(() => {
@@ -152,10 +142,7 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     };
   }, [eventId, mode, closed, reservationLost, queueReason, pullNext]);
 
-  const filtered = candidates.filter((candidate) => {
-    const text = [candidate.prenom, candidate.nom, candidate.email, candidate.education].join(" ").toLowerCase();
-    return text.includes(query.toLowerCase());
-  });
+  const filtered = candidates.filter((candidate) => searchText(candidate).includes(query.toLowerCase()));
   const current = candidates.find((candidate) => candidate.id === selectedId);
   const index = filtered.findIndex((candidate) => candidate.id === selectedId);
   const evaluation = current ? evaluationOf(current) : undefined;
@@ -169,9 +156,7 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
   const updateFilter = (nextQuery: string) => {
     if (saving.current) return;
     setQuery(nextQuery);
-    const next = candidates.find((candidate) => {
-      return [candidate.prenom, candidate.nom, candidate.email, candidate.education].join(" ").toLowerCase().includes(nextQuery.toLowerCase());
-    });
+    const next = candidates.find((candidate) => searchText(candidate).includes(nextQuery.toLowerCase()));
     setSelectedId(next?.id);
     setComment(next ? evaluationOf(next)?.comment ?? "" : "");
     setNotice("");
@@ -225,8 +210,8 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
 
   if (loading) return <TableSkeleton rows={7} columns={4} label="Chargement des candidatures…" />;
 
-  const availableColumns = columns.filter((column) => candidates.some((candidate) => hasContent(candidate, column.key)));
-  const shownColumns = availableColumns.filter((column) => visibleColumns.includes(column.key));
+  const availableColumns = columnsOf(candidates);
+  const shownColumns = availableColumns.filter((column) => !hiddenColumns.includes(column));
   const actions = (candidate = current) => {
     const decision = candidate ? evaluationOf(candidate)?.decision : null;
     return <div className={styles.decisionButtons} aria-label={candidate ? `Décision pour ${candidateName(candidate)}` : "Votre décision"} onClick={(e) => e.stopPropagation()}>
@@ -250,16 +235,16 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     </div>
     <div className={styles.sheetControls}>
       {mode === "history" && <input disabled={submitting} aria-label="Rechercher une candidature" placeholder="Rechercher un nom, email…" value={query} onChange={(e) => updateFilter(e.target.value)} />}
-      <details className={styles.columns}><summary>Colonnes</summary><fieldset><legend>Colonnes visibles</legend>{availableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={(e) => setVisibleColumns((keys) => e.target.checked ? [...keys, column.key] : keys.filter((key) => key !== column.key))} />{column.label}</label>)}</fieldset></details>
+      <details className={styles.columns}><summary>Colonnes</summary><fieldset><legend>Colonnes visibles</legend>{availableColumns.map((column) => <label key={column}><input type="checkbox" checked={!hiddenColumns.includes(column)} onChange={(e) => setHiddenColumns((keys) => e.target.checked ? keys.filter((key) => key !== column) : [...keys, column])} />{column}</label>)}</fieldset></details>
     </div>
     <div className={styles.sheet}>
       <table aria-label="Candidatures attribuées">
-        <thead><tr><th scope="col">#</th><th scope="col">Candidat</th>{shownColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}<th scope="col">Ma décision</th></tr></thead>
+        <thead><tr><th scope="col">#</th><th scope="col">Candidat</th>{shownColumns.map((column) => <th scope="col" key={column}>{column}</th>)}<th scope="col">Ma décision</th></tr></thead>
         <tbody>{filtered.map((candidate, row) => {
           const decision = evaluationOf(candidate)?.decision;
           return <tr key={candidate.id} className={candidate.id === selectedId ? styles.selected : ""} aria-selected={candidate.id === selectedId} onClick={() => select(candidate)}>
             <td>{row + 1}</td><th scope="row"><button disabled={submitting} onClick={(e) => { e.stopPropagation(); select(candidate); }} aria-label={`Sélectionner ${candidateName(candidate)}`}>{candidateName(candidate)}</button><small>#{candidate.id}</small></th>
-            {shownColumns.map((column) => <td key={column.key}>{(column.key === "cvUrl" || column.key === "githubUrl") && safeWebUrl(String(candidate[column.key] ?? "")) ? <a target="_blank" rel="noreferrer" href={safeWebUrl(String(candidate[column.key]))!}>{column.label}</a> : <span className={styles.cellText} title={cellValue(candidate[column.key])}>{cellValue(candidate[column.key])}</span>}</td>)}
+            {shownColumns.map((column) => <td key={column}><AnswerValue column={column} value={answerOf(candidate, column)} /></td>)}
             <td className={styles.rowDecision}><span className={styles[decision ?? "unreviewed"]}>{decision ? decisionLabels[decision] : "Non évaluée"}</span>{actions(candidate)}</td>
           </tr>;
         })}</tbody>
@@ -268,8 +253,9 @@ export function SelectorCandidatesView({ eventId, eventName, initialCandidates =
     </div>
     {current && <article className={styles.candidateCard}>
       <header className={styles.cardHeader}><Link href={`/events/${eventId}`} aria-label="Retour à l’événement">←</Link><span>{index >= 0 ? index + 1 : "—"} / {filtered.length}</span><span className={styles[evaluation?.decision ?? "unreviewed"]}>{evaluation?.decision ? decisionLabels[evaluation.decision] : "Non évaluée"}</span></header>
-      <div className={styles.cardIdentity}><div className={styles.avatar}>{current.prenom[0]}{current.nom[0]}</div><div><h2>{candidateName(current)}</h2><p>Dossier #{current.id} · {current.education || "Formation non renseignée"}</p></div></div>
-      <dl>{columns.filter((column) => hasContent(current, column.key)).map((column) => <div key={column.key}><dt>{column.label}</dt><dd>{(column.key === "cvUrl" || column.key === "githubUrl") && safeWebUrl(String(current[column.key] ?? "")) ? <a target="_blank" rel="noreferrer" href={safeWebUrl(String(current[column.key]))!}>Ouvrir {column.label}</a> : cellValue(current[column.key])}</dd></div>)}</dl>
+      <div className={styles.cardIdentity}><div className={styles.avatar}>{initials(current)}</div><div><h2>{candidateName(current)}</h2><p>Dossier #{current.id}</p></div></div>
+      <dl>{(current.answers ?? []).map((answer) => <div key={answer.column}><dt>{answer.column}</dt><dd><AnswerValue long column={answer.column} value={answer.value} /></dd></div>)}</dl>
+      {!current.answers?.length && <p className={styles.empty}>Aucune information de profil n’est partagée avec votre rôle pour cet événement.</p>}
       {current.projets.length > 0 && <section><h3>Projets</h3>{current.projets.map((project, i) => <p key={i}>{project.title} — {project.description}</p>)}</section>}
     </article>}
     {current && <div className={styles.note}><label htmlFor="evaluation-comment">Commentaire pour {current.prenom || candidateName(current)}</label><textarea id="evaluation-comment" disabled={submitting || closed} value={comment} maxLength={10000} onChange={(e) => setComment(e.target.value)} placeholder="Justifiez votre décision (optionnel)…" /></div>}
